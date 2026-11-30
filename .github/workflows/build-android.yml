@@ -41,31 +41,21 @@ jobs:
         run: npm run cap:sync || true
 
       - name: Build Android APK (Debug / Direct Install)
-        id: build_apk
-        continue-on-error: true
         working-directory: ./android
-        run: |
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../gradle_out.log
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Print Gradle Error If Failed
-        if: steps.build_apk.outcome != 'success'
-        run: |
-          echo "==================== GRADLE ERROR LOG ===================="
-          cat gradle_out.log | grep -E "ERROR|FAILED|Exception|FAILURE:" -A 5 -B 2 || tail -n 60 gradle_out.log
-          exit 1
+      - name: Upload APK (For Direct Phone Testing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SGM-Mart-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Build Android App Bundle (AAB / Play Store)
         working-directory: ./android
         run: ./gradlew bundleRelease --no-daemon --stacktrace
 
-      - name: Upload APK (For Direct Phone Testing)
-        uses: actions/upload-artifact@v4
-        with:
-          name: SGM-Mart-Debug-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-
       - name: Upload AAB (For Google Play Store Release)
         uses: actions/upload-artifact@v4
         with:
-          name: SGM-Mart-PlayStore-AAB
+          name: SGM-Mart-AAB
           path: android/app/build/outputs/bundle/release/app-release.aab
