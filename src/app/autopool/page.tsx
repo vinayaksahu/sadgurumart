@@ -44,6 +44,41 @@ export default async function AutoPoolPage(props: AutoPoolPageProps) {
     redirect('/login');
   }
 
+  if (user.userCode.toUpperCase() === 'DEMO_CUSTOMER') {
+    return (
+      <div className="min-h-screen bg-[#f8f6f0] text-[#1f2937] font-sans flex flex-col">
+        <MemberNavbar user={user} />
+        <main className="max-w-2xl mx-auto px-4 py-12 flex-1 w-full">
+          <div className="bg-white border border-[#e8e3d5] rounded-3xl p-8 text-center shadow-sm space-y-4">
+            <div className="w-16 h-16 rounded-full bg-[#eaf5ed] text-[#144732] flex items-center justify-center mx-auto text-3xl">
+              🛍️
+            </div>
+            <h1 className="text-2xl font-black text-[#144732]">
+              ग्राहक खाता (Retail Customer Account)
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              आप वर्तमान में एक सामान्य ग्राहक (Customer) के रूप में लॉग इन हैं। यह सेक्शन केवल पंजीकृत डायरेक्ट सेलिंग पार्टनर्स के लिए उपलब्ध है।
+            </p>
+            <div className="pt-3 flex flex-wrap justify-center gap-3">
+              <a
+                href="/store"
+                className="px-6 py-2.5 rounded-xl bg-[#144732] text-white font-bold text-xs shadow-sm"
+              >
+                शॉपिंग स्टोर देखें (Browse Store)
+              </a>
+              <a
+                href="/dashboard"
+                className="px-6 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs"
+              >
+                डैशबोर्ड पर वापस जाएं
+              </a>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   const poolLevels = [
     { level: 1, formula: '2 × ₹100', gross: '₹ 200', upgrade: '₹ 125', net: '₹ 75', req: 2 },
     { level: 2, formula: '4 × ₹125', gross: '₹ 500', upgrade: '₹ 300', net: '₹ 200', req: 4 },
@@ -205,10 +240,10 @@ export default async function AutoPoolPage(props: AutoPoolPageProps) {
           {/* Grand Total Bar */}
           <div className="bg-[#144732] rounded-2xl p-6 text-white flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="font-bold text-sm">
-              🏆 कुल 7 लेवल्स की संभावित नेट आमदनी (Total Potential Net Income):
+              🏆 कम्युनिटी पूल स्तर स्थिति (Community Pool Level Status):
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-[#fef08a]">
-              ₹ 13,19,28,675 /- <span className="text-xs font-normal text-slate-300">(तेरह करोड़ उन्नीस लाख+)</span>
+            <div className="text-lg sm:text-xl font-black text-[#fef08a]">
+              वॉल्यूम व टर्नओवर अनुसार स्तर अपग्रेड
             </div>
           </div>
 

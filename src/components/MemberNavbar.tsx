@@ -126,43 +126,62 @@ export default function MemberNavbar({ user: initialUser, isAdminActive: initial
     }[];
   }
 
-  const navMenuItems: NavMenuItem[] = [
-    {
-      label: 'Profile (प्रोफाइल)',
-      icon: User,
-      children: [
-        { label: 'Edit Profile (ईमेल, फोन, पासवर्ड)', href: '/profile/edit', icon: User },
-        { label: 'KYC (केवाईसी सत्यापन)', href: '/kyc', icon: ShieldCheck },
-        { label: 'Bank & UPI Details (बैंक व UPI)', href: '/profile/bank', icon: Building },
-      ],
-    },
-    {
-      label: 'My Income (16 इनकम व पेआउट)',
-      icon: TrendingUp,
-      children: [
-        { label: 'All Incomes Summary (समस्त इनकम सारांश)', href: '/payout', icon: TrendingUp },
-        { label: 'Income Details & History (16 इनकम लेजर)', href: '/income/history', icon: FileText },
-        { label: 'Rank & Lifestyle Rewards (रैंक एवं रिवार्ड्स)', href: '/rewards', icon: Award },
-        { label: 'AutoPool Matrix & History (2x2 ऑटोपूल)', href: '/autopool', icon: Layers },
-      ],
-    },
-    { label: 'Rank & Rewards (रैंक व रिवार्ड्स)', href: '/rewards', icon: Award },
-    { label: 'Wallet', href: '/wallet', icon: Wallet },
-    {
-      label: 'Team (टीम)',
-      icon: Users,
-      children: [
-        { label: 'Direct Team (डायरेक्ट टीम)', href: '/team/direct', icon: UserCheck },
-        { label: 'Level Wise Team (लेवल वाइज टीम)', href: '/team/level', icon: Layers },
-        { label: 'Genealogy (बाइनरी ट्री)', href: '/genealogy/binary', icon: GitFork },
-      ],
-    },
-    { label: 'My Orders (मेरे ऑर्डर्स)', href: '/orders', icon: ShoppingBag },
-    { label: 'Support Ticket (सहायता टिकट)', href: '/support', icon: HelpCircle },
-    { label: 'Utility Recharge (रिचार्ज)', href: '/recharge', icon: Smartphone, badge: 'Coming Soon' },
-    { label: 'Shopping Store (स्टोर)', href: '/store', icon: ShoppingBag },
-    { label: 'Main Website (वेबसाइट होम)', href: '/', icon: ExternalLink },
-  ];
+  const isDemoCustomer = sessionUser.userCode?.toUpperCase() === 'DEMO_CUSTOMER';
+
+  const navMenuItems: NavMenuItem[] = isDemoCustomer
+    ? [
+        { label: 'Customer Home (डैशबोर्ड)', href: '/dashboard', icon: Home },
+        { label: 'Shopping Store (उत्पाद स्टोर)', href: '/store', icon: ShoppingBag },
+        { label: 'My Orders (मेरे ऑर्डर्स)', href: '/orders', icon: ShoppingBag },
+        { label: 'Shopping Wallet (वॉलेट)', href: '/wallet', icon: Wallet },
+        {
+          label: 'Profile & Address (प्रोफाइल)',
+          icon: User,
+          children: [
+            { label: 'Edit Profile (ईमेल, फोन, पासवर्ड)', href: '/profile/edit', icon: User },
+            { label: 'Bank & UPI Details (बैंक व UPI)', href: '/profile/bank', icon: Building },
+          ],
+        },
+        { label: 'Support Ticket (सहायता केंद्र)', href: '/support', icon: HelpCircle },
+        { label: 'Main Website (वेबसाइट होम)', href: '/', icon: ExternalLink },
+      ]
+    : [
+        {
+          label: 'Profile (प्रोफाइल)',
+          icon: User,
+          children: [
+            { label: 'Edit Profile (ईमेल, फोन, पासवर्ड)', href: '/profile/edit', icon: User },
+            { label: 'KYC (केवाईसी सत्यापन)', href: '/kyc', icon: ShieldCheck },
+            { label: 'Bank & UPI Details (बैंक व UPI)', href: '/profile/bank', icon: Building },
+          ],
+        },
+        {
+          label: 'My Income (16 इनकम व पेआउट)',
+          icon: TrendingUp,
+          children: [
+            { label: 'All Incomes Summary (समस्त इनकम सारांश)', href: '/payout', icon: TrendingUp },
+            { label: 'Income Details & History (16 इनकम लेजर)', href: '/income/history', icon: FileText },
+            { label: 'Rank & Lifestyle Rewards (रैंक एवं रिवार्ड्स)', href: '/rewards', icon: Award },
+            { label: 'AutoPool Matrix & History (2x2 ऑटोपूल)', href: '/autopool', icon: Layers },
+          ],
+        },
+        { label: 'Rank & Rewards (रैंक व रिवार्ड्स)', href: '/rewards', icon: Award },
+        { label: 'Wallet', href: '/wallet', icon: Wallet },
+        {
+          label: 'Team (टीम)',
+          icon: Users,
+          children: [
+            { label: 'Direct Team (डायरेक्ट टीम)', href: '/team/direct', icon: UserCheck },
+            { label: 'Level Wise Team (लेवल वाइज टीम)', href: '/team/level', icon: Layers },
+            { label: 'Genealogy (बाइनरी ट्री)', href: '/genealogy/binary', icon: GitFork },
+          ],
+        },
+        { label: 'My Orders (मेरे ऑर्डर्स)', href: '/orders', icon: ShoppingBag },
+        { label: 'Support Ticket (सहायता टिकट)', href: '/support', icon: HelpCircle },
+        { label: 'Utility Recharge (रिचार्ज)', href: '/recharge', icon: Smartphone, badge: 'Coming Soon' },
+        { label: 'Shopping Store (स्टोर)', href: '/store', icon: ShoppingBag },
+        { label: 'Main Website (वेबसाइट होम)', href: '/', icon: ExternalLink },
+      ];
 
   return (
     <>
@@ -190,7 +209,7 @@ export default function MemberNavbar({ user: initialUser, isAdminActive: initial
                   SGM MART
                 </div>
                 <div className="text-[8px] sm:text-[9px] font-extrabold uppercase tracking-widest text-[#fef08a] mt-0.5">
-                  Member Portal
+                  {isDemoCustomer ? 'Customer Portal' : 'Member Portal'}
                 </div>
               </div>
             </Link>

@@ -79,6 +79,168 @@ export default async function DashboardPage({
 
   const isKYCApproved = user.kycDetail?.status === 'APPROVED';
 
+  // Dedicated Retail Customer Dashboard for Google Play Store Review / Demo Customer Account
+  if (user.userCode.toUpperCase() === 'DEMO_CUSTOMER') {
+    return (
+      <div className="min-h-screen bg-[#f8f6f0] text-[#1f2937] font-sans flex flex-col">
+        {auth.isAdminActive && (
+          <AdminViewBanner userCode={user.userCode} userName={user.name} />
+        )}
+        <MemberNavbar user={user} />
+
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 w-full space-y-6">
+          {/* Customer Welcome Banner */}
+          <div className="bg-gradient-to-r from-[#144732] via-[#1a5b40] to-[#0b2b1e] rounded-3xl p-6 sm:p-8 text-white shadow-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border border-[#d4a359]/30">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#fef08a] text-xs font-black uppercase tracking-wider mb-2">
+                <ShoppingBag className="w-3.5 h-3.5" />
+                Retail Customer Account
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+                नमस्ते, {user.name} 👋
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-200 mt-1">
+                SGM Mart पर आपकी स्मार्ट शॉपिंग, ऑर्डर्स और कैशबैक वॉलेट का विवरण।
+              </p>
+            </div>
+            <Link
+              href="/store"
+              className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#d4a359] via-[#fef08a] to-[#bc853c] text-[#0b2b1e] font-black text-xs sm:text-sm shadow-md hover:opacity-95 transition-all flex items-center gap-2 shrink-0"
+            >
+              <span>शॉपिंग स्टोर देखें (Shop Now)</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          {/* Customer Quick Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-3xl border border-[#e8e3d5] shadow-sm">
+              <div className="text-xs font-bold text-slate-500">शॉपिंग व कैशबैक वॉलेट</div>
+              <div className="text-2xl font-black text-[#144732] mt-1">
+                ₹{wallet.shoppingBalance.toFixed(2)}
+              </div>
+              <div className="text-[11px] text-emerald-700 font-semibold mt-1">
+                चेकआउट पर उपयोग हेतु उपलब्ध
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-3xl border border-[#e8e3d5] shadow-sm">
+              <div className="text-xs font-bold text-slate-500">कुल ऑर्डर्स (Total Orders)</div>
+              <div className="text-2xl font-black text-[#144732] mt-1">
+                {user.orders.length}
+              </div>
+              <div className="text-[11px] text-slate-500 font-semibold mt-1">
+                ऑर्डर हिस्ट्री व ट्रैकिंग
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-3xl border border-[#e8e3d5] shadow-sm">
+              <div className="text-xs font-bold text-slate-500">डिलीवरी पता (Delivery Address)</div>
+              <div className="text-sm font-black text-slate-800 mt-1 truncate">
+                {user.city || 'Kawardha'}, {user.state || 'Chhattisgarh'}
+              </div>
+              <div className="text-[11px] text-slate-500 font-semibold mt-1 truncate">
+                {user.addressLine || 'Address saved on profile'}
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-3xl border border-[#e8e3d5] shadow-sm">
+              <div className="text-xs font-bold text-slate-500">खाता स्थिति (Account Status)</div>
+              <div className="text-lg font-black text-emerald-700 mt-1 flex items-center gap-1.5">
+                <CheckCircle2 className="w-5 h-5" />
+                Verified Customer
+              </div>
+              <div className="text-[11px] text-slate-500 font-semibold mt-1">
+                Mobile: {user.mobile}
+              </div>
+            </div>
+          </div>
+
+          {/* Quick E-Commerce Actions */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <Link
+              href="/store"
+              className="p-6 rounded-3xl bg-white border border-[#e8e3d5] hover:border-[#144732] shadow-sm hover:shadow-md transition-all group block"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-[#eaf5ed] text-[#144732] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                <ShoppingBag className="w-6 h-6" />
+              </div>
+              <h3 className="font-black text-base text-[#144732]">उत्पाद स्टोर (Browse Store)</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                किचन, हेल्थ, पर्सनल केयर और दैनिक उपयोग के सभी उत्पाद खरीदें।
+              </p>
+            </Link>
+
+            <Link
+              href="/orders"
+              className="p-6 rounded-3xl bg-white border border-[#e8e3d5] hover:border-[#92580a] shadow-sm hover:shadow-md transition-all group block"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-[#fdfaf3] text-[#92580a] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                <Clock className="w-6 h-6" />
+              </div>
+              <h3 className="font-black text-base text-[#92580a]">मेरे ऑर्डर्स (My Orders)</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                अपने सभी शॉपिंग ऑर्डर्स, इनवॉइस और लाइव डिलीवरी स्थिति देखें।
+              </p>
+            </Link>
+
+            <Link
+              href="/wallet"
+              className="p-6 rounded-3xl bg-white border border-[#e8e3d5] hover:border-emerald-600 shadow-sm hover:shadow-md transition-all group block"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                <Wallet className="w-6 h-6" />
+              </div>
+              <h3 className="font-black text-base text-emerald-800">शॉपिंग वॉलेट (Wallet)</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                अपना कैशबैक बैलेंस, रिवार्ड पॉइंट्स और ट्रांजेक्शन हिस्ट्री देखें।
+              </p>
+            </Link>
+
+            <Link
+              href="/cart"
+              className="p-6 rounded-3xl bg-white border border-[#e8e3d5] hover:border-blue-600 shadow-sm hover:shadow-md transition-all group block"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                <ShoppingBag className="w-6 h-6" />
+              </div>
+              <h3 className="font-black text-base text-blue-900">शॉपिंग कार्ट (Shopping Cart)</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                कार्ट में जोड़े गए उत्पाद देखें और सुरक्षित चेकआउट पूरा करें।
+              </p>
+            </Link>
+
+            <Link
+              href="/profile/edit"
+              className="p-6 rounded-3xl bg-white border border-[#e8e3d5] hover:border-slate-700 shadow-sm hover:shadow-md transition-all group block"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                <User className="w-6 h-6" />
+              </div>
+              <h3 className="font-black text-base text-slate-800">प्रोफाइल एवं पता (My Profile)</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                नाम, ईमेल, मोबाइल नंबर, डिलीवरी पता और पासवर्ड अपडेट करें।
+              </p>
+            </Link>
+
+            <Link
+              href="/support"
+              className="p-6 rounded-3xl bg-white border border-[#e8e3d5] hover:border-[#144732] shadow-sm hover:shadow-md transition-all group block"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-[#eaf5ed] text-[#144732] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <h3 className="font-black text-base text-[#144732]">ग्राहक सहायता (24x7 Support)</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                ऑर्डर, डिलीवरी या किसी भी सहायता के लिए सपोर्ट टिकट दर्ज करें।
+              </p>
+            </Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   // Live Incomes & Team Analytics matching Member Portal Mobile View
   const [walletTransactions, teamCounts, teamVolumes, userPaidOrders] = await Promise.all([
     user.wallet?.id
