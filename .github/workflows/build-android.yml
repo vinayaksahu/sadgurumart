@@ -52,10 +52,10 @@ jobs:
 
       - name: Build Android App Bundle (AAB / Play Store)
         working-directory: ./android
-        run: ./gradlew bundleRelease --no-daemon --stacktrace
+        run: ./gradlew bundleDebug --no-daemon --stacktrace
 
       - name: Upload AAB (For Google Play Store Release)
         uses: actions/upload-artifact@v4
         with:
           name: SGM-Mart-AAB
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          path: android/app/build/outputs/bundle/debug/app-debug.aab
