@@ -42,7 +42,8 @@ jobs:
 
       - name: Build Android APK (Debug / Direct Install)
         working-directory: ./android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          ./gradlew assembleDebug --no-daemon --stacktrace > build-log.txt 2>&1 || (echo "=== GRADLE FAILED ===" && cat build-log.txt | tail -n 80 && exit 1)
 
       - name: Build Android App Bundle (AAB / Play Store)
         working-directory: ./android
