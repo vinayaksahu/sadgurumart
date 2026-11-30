@@ -26,14 +26,14 @@ jobs:
           node-version: 20
           cache: 'npm'
 
+      - name: Make Gradlew Executable
+        run: chmod +x ./android/gradlew
+
       - name: Install Node Dependencies
         run: npm install --legacy-peer-deps
 
       - name: Sync Capacitor Android
-        run: npx cap sync android
-
-      - name: Make Gradlew Executable
-        run: chmod +x ./android/gradlew
+        run: npx @capacitor/cli sync android
 
       - name: Build Android APK (Debug / Direct Install)
         working-directory: ./android
