@@ -17,7 +17,9 @@ import {
   KeyRound,
   Building,
   RefreshCw,
-  MapPin
+  MapPin,
+  Trash2,
+  AlertTriangle
 } from 'lucide-react';
 
 export default function EditProfilePage() {
@@ -36,6 +38,29 @@ export default function EditProfilePage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    try {
+      const res = await fetch('/api/user/delete-account', {
+        method: 'POST',
+      });
+      if (res.ok) {
+        alert('Your account has been deleted successfully.');
+        window.location.href = '/login';
+      } else {
+        const d = await res.json();
+        alert(d.error || 'Failed to delete account');
+      }
+    } catch (e: any) {
+      alert(e.message || 'Error deleting account');
+    } finally {
+      setDeleting(false);
+      setShowDeleteModal(false);
+    }
+  };
 
   const fetchProfile = async () => {
     setLoading(true);
@@ -431,6 +456,63 @@ export default function EditProfilePage() {
                 </button>
               </div>
             </form>
+          )}
+
+          {/* Google Play Compliant Account Deletion Card */}
+          <div className="mt-8 border-t border-red-200/60 pt-6">
+            <div className="bg-red-50/60 border border-red-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h4 className="text-sm font-black text-red-900 flex items-center gap-2">
+                  <Trash2 className="w-4 h-4 text-red-600" />
+                  <span>Delete SGM Mart Account</span>
+                </h4>
+                <p className="text-xs text-red-700/80 mt-1 max-w-lg">
+                  Permanently remove your account, profile data, and personal information. This action cannot be undone.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(true)}
+                className="px-4 py-2.5 rounded-xl bg-white hover:bg-red-600 text-red-600 hover:text-white border border-red-300 font-bold text-xs uppercase tracking-wider transition-all shadow-sm shrink-0"
+              >
+                Delete Account
+              </button>
+            </div>
+          </div>
+
+          {/* Delete Confirmation Modal */}
+          {showDeleteModal && (
+            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-red-200 space-y-4">
+                <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
+                  <AlertTriangle className="w-6 h-6" />
+                </div>
+                <h3 className="text-lg font-black text-center text-slate-900">
+                  Are you sure you want to delete your account?
+                </h3>
+                <p className="text-xs text-center text-slate-600 leading-relaxed">
+                  Your profile details, shipping addresses, and session credentials will be permanently erased in accordance with our Google Play data safety standards.
+                </p>
+                <div className="pt-3 flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => setShowDeleteModal(false)}
+                    className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-all"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={handleDeleteAccount}
+                    className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs transition-all shadow-lg shadow-red-600/30 disabled:opacity-50"
+                  >
+                    {deleting ? 'Deleting...' : 'Yes, Delete Permanently'}
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </main>

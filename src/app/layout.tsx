@@ -17,15 +17,17 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
 });
 
 export const metadata: Metadata = {
-  title: 'SGM Mart | Business Overview & Online Shopping',
-  description: 'SGM Mart - High Quality Consumer Essentials & 16-Income Direct Selling Business Opportunity.',
+  title: 'SGM Mart | Online Shopping & Utility Services',
+  description: 'SGM Mart - High Quality Daily Essentials, Groceries & Utility Services.',
+  manifest: '/manifest.json',
   icons: {
     icon: [
-      { url: '/icon.png', sizes: 'any' },
+      { url: '/icon-192.png', sizes: '192x192' },
+      { url: '/icon-512.png', sizes: '512x512' },
       { url: '/favicon.ico', sizes: 'any' },
     ],
-    shortcut: '/icon.png',
-    apple: '/icon.png',
+    shortcut: '/icon-192.png',
+    apple: '/icon-512.png',
   },
 };
 

@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma';
 import { getSystemSettings } from '@/lib/settings';
 import AdminNoticeBanner from '@/components/AdminNoticeBanner';
 import AdminPopupModal from '@/components/AdminPopupModal';
+import HeroPopupModal from '@/components/HeroPopupModal';
 import { 
   ShoppingBag, 
   Sparkles, 
@@ -86,6 +87,9 @@ export default async function HomePage() {
           />
         </div>
       )}
+
+      {/* Hero Promotional Poster Popup */}
+      <HeroPopupModal />
 
       {/* Global Screen Popup Modal (If enabled for ALL or GUESTS) */}
       {settings?.popupEnabled && (settings.popupTarget === 'ALL' || settings.popupTarget === 'GUESTS') && (
@@ -317,9 +321,11 @@ export default async function HomePage() {
             <div>
               <h4 className="text-sm font-bold text-[#d4a359] uppercase tracking-wider mb-4">Legal & Compliance</h4>
               <ul className="space-y-2 text-xs text-slate-300">
-                <li><Link href="/rules#certificates" className="hover:text-white">वैधानिक दस्तावेज़ (Legal Documents)</Link></li>
-                <li><Link href="/rules#rules" className="hover:text-white">नियम व शर्तें (Terms & Conditions)</Link></li>
-                <li><Link href="/rules" className="hover:text-white">Direct Selling Rules 2021</Link></li>
+                <li><Link href="/privacy-policy" className="hover:text-white font-semibold text-emerald-400">Privacy Policy (गोपनीयता नीति)</Link></li>
+                <li><Link href="/terms" className="hover:text-white">Terms of Service (नियम व शर्तें)</Link></li>
+                <li><Link href="/refund-policy" className="hover:text-white">Return & Refund Policy (वापसी नीति)</Link></li>
+                <li><Link href="/delete-account" className="hover:text-white text-red-300">Delete Account (खाता हटाएं)</Link></li>
+                <li><Link href="/rules#certificates" className="hover:text-white">वैधानिक दस्तावेज़ (Certificates)</Link></li>
               </ul>
             </div>
 
