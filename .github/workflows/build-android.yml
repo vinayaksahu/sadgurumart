@@ -42,8 +42,14 @@ jobs:
 
       - name: Build Android APK (Debug / Direct Install)
         working-directory: ./android
-        run: |
-          ./gradlew assembleDebug --no-daemon --stacktrace > build-log.txt 2>&1 || (echo "=== GRADLE FAILED ===" && cat build-log.txt | tail -n 80 && exit 1)
+        run: ./gradlew assembleDebug --no-daemon --stacktrace > build-log.txt 2>&1
+
+      - name: Upload Build Log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log
+          path: android/build-log.txt
 
       - name: Build Android App Bundle (AAB / Play Store)
         working-directory: ./android
