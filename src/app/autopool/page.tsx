@@ -76,13 +76,13 @@ export default async function AutoPoolPage(props: AutoPoolPageProps) {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d4a359]/20 text-[#fef08a] text-xs font-black uppercase tracking-wider mb-2">
                 <Sparkles className="w-3.5 h-3.5" />
-                Global 2x2 Universal Spillover Matrix
+                Global Community Pool Matrix
               </div>
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-                नॉन-वर्किंग महा ऑटोपूल योजना (7 लेवल्स)
+                कम्युनिटी ऑटोपूल रिवार्ड्स (7 लेवल्स)
               </h1>
               <p className="text-xs text-slate-300 mt-1">
-                पूरे भारत से आने वाली आईडियों का स्वतः प्लेसमेंट • ₹13.19 करोड़ से अधिक कुल संभावित आय
+                ऑल-इंडिया कम्युनिटी टर्नओवर आधारित स्वतः प्लेसमेंट एवं वॉल्यूम इंसेंटिव चार्ट
               </p>
             </div>
 
@@ -210,6 +210,11 @@ export default async function AutoPoolPage(props: AutoPoolPageProps) {
             <div className="text-2xl sm:text-3xl font-black text-[#fef08a]">
               ₹ 13,19,28,675 /- <span className="text-xs font-normal text-slate-300">(तेरह करोड़ उन्नीस लाख+)</span>
             </div>
+          </div>
+
+          {/* Legal Compliance Disclaimer */}
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500 text-center leading-relaxed font-medium">
+            * अस्वीकरण (Disclaimer): उपरोक्त तालिका उपभोक्ता संरक्षण (प्रत्यक्ष बिक्री) नियम, 2021 के अनुसार व्यावसायिक टर्नओवर एवं उत्पाद विक्रय पर आधारित संभावित गणना है। संस्था द्वारा कोई भी निश्चित (Fixed) अथवा गारंटीड गैर-व्यावसायिक रिटर्न नहीं दिया जाता है।
           </div>
         </div>
 

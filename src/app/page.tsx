@@ -64,10 +64,10 @@ export default async function HomePage() {
   ];
 
   const highlights = [
-    { title: '₹150 से आसान शुरुआत', subtitle: 'हर परिवार के अनुकूल उपयोगी उत्पाद बंडल', icon: CheckCircle2 },
-    { title: '16 प्रकार की महा इनकम', subtitle: 'वर्किंग व नॉन-वर्किंग 2x2 ग्लोबल ऑटोपूल', icon: TrendingUp },
-    { title: 'रोजाना क्लोजिंग • वीकली विड्रॉल', subtitle: 'मात्र ₹100 होते ही सीधा बैंक ट्रांसफर', icon: ShieldCheck },
-    { title: '100% कानूनी एवं पारदर्शी', subtitle: 'कस्टमर प्रोटेक्शन डायरेक्ट सेलिंग नियम 2021 अनुकूल', icon: Award },
+    { title: 'किफायती उत्पाद बंडल', subtitle: 'हर परिवार के अनुकूल शुद्ध व उपयोगी सामान', icon: CheckCircle2 },
+    { title: 'स्मार्ट सेविंग्स व कैशबैक', subtitle: 'हर खरीदारी पर विशेष डिस्काउंट व लॉयल्टी रिवार्ड्स', icon: TrendingUp },
+    { title: 'सुरक्षित एवं त्वरित पेआउट्स', subtitle: 'सत्यापित बैंक ट्रांसफर व पारदर्शी सिस्टम', icon: ShieldCheck },
+    { title: '100% कानूनी एवं प्रमाणित', subtitle: 'कस्टमर प्रोटेक्शन डायरेक्ट सेलिंग नियम 2021 अनुकूल', icon: Award },
   ];
 
   return (
@@ -134,11 +134,11 @@ export default async function HomePage() {
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-[#144732] tracking-tight leading-[1.15]">
                 मार्केट रेट पर उपयोगी उत्पाद,{' '}
-                <span className="text-[#92580a]">16 प्रकार की महा इनकम!</span>
+                <span className="text-[#92580a]">स्मार्ट बचत और रिवार्ड्स!</span>
               </h1>
 
               <p className="text-lg text-slate-600 font-medium leading-relaxed max-w-2xl">
-                किचन, पर्सनल केयर, और स्वास्थ्यवर्धक आयुर्वेदिक उत्पादों की सीधी खरीदारी करें और भारत के सबसे पारदर्शी डायरेक्ट सेलिंग एवं 2x2 ऑटोपूल नेटवर्क का हिस्सा बनें।
+                किचन, पर्सनल केयर, और स्वास्थ्यवर्धक आयुर्वेदिक उत्पादों की सीधी खरीदारी करें और SGM Mart के स्मार्ट शॉपिंग एवं डायरेक्ट सेलिंग पार्टनर रिवार्ड नेटवर्क का लाभ उठाएं।
               </p>
 
               {/* 4 Feature Badges */}
@@ -161,47 +161,47 @@ export default async function HomePage() {
             </div>
 
             {/* Right Side Visual Showcase Card */}
-            <div className="lg:col-span-5">
+            <div id="rewards" className="lg:col-span-5">
               <div className="bg-gradient-to-br from-[#144732] to-[#0b2b1e] border-4 border-[#d4a359] rounded-3xl p-8 text-white shadow-2xl relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-40 h-40 bg-[#d4a359]/15 blur-3xl rounded-full pointer-events-none" />
 
                 <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
                   <div className="text-xs uppercase tracking-widest text-[#fef08a] font-black">
-                    BUSINESS PLAN HIGHLIGHTS
+                    CUSTOMER &amp; PARTNER REWARDS
                   </div>
                   <span className="px-3 py-1 rounded-full bg-[#d4a359] text-[#144732] text-xs font-black">
-                    सुलभ शुरुआत ₹150
+                    स्मार्ट खरीदारी
                   </span>
                 </div>
 
                 <div className="space-y-4">
                   <div className="bg-white/10 rounded-2xl p-4 border border-white/10 flex justify-between items-center">
                     <div>
-                      <div className="text-xs text-slate-300 font-medium">डायरेक्ट स्पॉन्सर इनकम</div>
-                      <div className="text-xl font-black text-white">10% Instant PV</div>
+                      <div className="text-xs text-slate-300 font-medium">रिटेल बचत एवं डिस्काउंट</div>
+                      <div className="text-xl font-black text-white">5% - 50% Retail Profit</div>
                     </div>
                     <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300">
-                      अनलिमिटेड डायरेक्ट
+                      सीधी बचत
                     </span>
                   </div>
 
                   <div className="bg-white/10 rounded-2xl p-4 border border-white/10 flex justify-between items-center">
                     <div>
-                      <div className="text-xs text-slate-300 font-medium">बाइनरी मैचिंग इनकम</div>
-                      <div className="text-xl font-black text-white">10% (1:1 Ratio)</div>
+                      <div className="text-xs text-slate-300 font-medium">सेल्फ परचेस कैशबैक</div>
+                      <div className="text-xl font-black text-white">10% BV Cashback</div>
                     </div>
                     <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300">
-                      डेली क्लोजिंग 12 AM
+                      हर खरीदारी पर
                     </span>
                   </div>
 
                   <div className="bg-white/10 rounded-2xl p-4 border border-white/10 flex justify-between items-center">
                     <div>
-                      <div className="text-xs text-slate-300 font-medium">ग्लोबल नॉन-वर्किंग ऑटोपूल</div>
-                      <div className="text-2xl font-black text-[#fef08a]">₹ 13.19 Crore+</div>
+                      <div className="text-xs text-slate-300 font-medium">पार्टनर सेल्स टर्नओवर इंसेंटिव</div>
+                      <div className="text-2xl font-black text-[#fef08a]">टीम टर्नओवर रिवार्ड्स</div>
                     </div>
                     <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-yellow-400/20 text-yellow-200">
-                      7 लेवल्स 2x2
+                      डायरेक्ट सेलिंग 2021
                     </span>
                   </div>
                 </div>
@@ -258,7 +258,7 @@ export default async function HomePage() {
                 लाइव प्रोडक्ट कैटलॉग (Live Products)
               </div>
               <h2 className="text-3xl sm:text-4xl font-black text-[#144732] tracking-tight">
-                लोकप्रिय उत्पाद एवं <span className="text-[#92580a]">एक्टिवेशन पैकेज</span>
+                लोकप्रिय उत्पाद एवं <span className="text-[#92580a]">विशेष कॉम्बो पैक</span>
               </h2>
               <p className="text-slate-600 text-sm font-medium mt-1">
                 एडमिन पैनल से लाइव अपडेटेड प्रोडक्ट्स — बिना लॉगिन किए भी सीधे कार्ट में जोड़ें व ऑर्डर करें।

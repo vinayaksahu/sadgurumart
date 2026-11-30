@@ -78,7 +78,7 @@ export default function Navbar() {
     { label: 'Home (होम)', href: '/', icon: Home },
     { label: 'Products (उत्पाद)', href: '/#products', icon: ShoppingBag },
     { label: 'Photo Gallery (गैलरी)', href: '/#gallery', icon: ImageIcon },
-    { label: '16 Income Plan (प्लान)', href: '/#incomes', icon: TrendingUp },
+    { label: 'Partner Rewards (रिवार्ड्स)', href: '/#rewards', icon: TrendingUp },
     { label: 'Awards & Ranks (रिवार्ड्स)', href: '/#rewards', icon: Award },
     { label: 'Rules & Legal (नियम)', href: '/rules', icon: ShieldCheck },
   ];
@@ -128,7 +128,7 @@ export default function Navbar() {
             <Link href="/" className="hover:text-[#144732] transition-colors">Home (होम)</Link>
             <Link href="/#products" className="hover:text-[#144732] transition-colors">Products (उत्पाद)</Link>
             <Link href="/#gallery" className="hover:text-[#144732] transition-colors">Gallery (गैलरी)</Link>
-            <Link href="/#incomes" className="hover:text-[#144732] transition-colors">16 Income Plan</Link>
+            <Link href="/#rewards" className="hover:text-[#144732] transition-colors">Partner Rewards</Link>
             <Link href="/rules" className="hover:text-[#144732] transition-colors">Rules & Legal</Link>
           </nav>
 

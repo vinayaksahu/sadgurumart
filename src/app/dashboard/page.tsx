@@ -642,9 +642,9 @@ export default async function DashboardPage({
             <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
               <Layers className="w-6 h-6" />
             </div>
-            <h3 className="font-black text-base text-purple-900">2x2 AutoPool Matrix</h3>
+            <h3 className="font-black text-base text-purple-900">AutoPool Status</h3>
             <p className="text-xs text-slate-500 mt-1">
-              ₹13.19 करोड़ की ऑल इंडिया ऑटोपूल पोजीशन स्थिति।
+              ऑल इंडिया कम्युनिटी पूल पोजीशन एवं स्टेटस विवरण।
             </p>
           </Link>
 
