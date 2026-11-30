@@ -29,6 +29,9 @@ jobs:
       - name: Make Gradlew Executable
         run: chmod +x ./android/gradlew
 
+      - name: Accept Android SDK Licenses
+        run: yes | ${{ env.ANDROID_HOME }}/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
       - name: Install Node Dependencies
         run: npm install --legacy-peer-deps
 
