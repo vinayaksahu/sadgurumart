@@ -40,13 +40,19 @@ jobs:
       - name: Sync Capacitor Android
         run: npm run cap:sync || true
 
-      - name: Check Gradle Version & Environment
-        working-directory: ./android
-        run: ./gradlew --version
-
       - name: Build Android APK (Debug / Direct Install)
+        id: build_apk
+        continue-on-error: true
         working-directory: ./android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../gradle_out.log
+
+      - name: Print Gradle Error If Failed
+        if: steps.build_apk.outcome != 'success'
+        run: |
+          echo "==================== GRADLE ERROR LOG ===================="
+          cat gradle_out.log | grep -E "ERROR|FAILED|Exception|FAILURE:" -A 5 -B 2 || tail -n 60 gradle_out.log
+          exit 1
 
       - name: Build Android App Bundle (AAB / Play Store)
         working-directory: ./android
