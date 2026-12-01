@@ -5,8 +5,8 @@ const config: CapacitorConfig = {
   appName: 'SGM Mart',
   webDir: 'public',
   server: {
-    // When live on production, points directly to the canonical web platform URL
-    url: process.env.CAPACITOR_SERVER_URL || 'https://www.sadgurumart.com',
+    // Points directly to the Play Store / Mobile App clean entry route (/app)
+    url: process.env.CAPACITOR_SERVER_URL || 'https://www.sadgurumart.com/app',
     cleartext: false,
     androidScheme: 'https',
     // Ensures all SGM Mart links stay inside the native app WebView instead of opening Chrome
