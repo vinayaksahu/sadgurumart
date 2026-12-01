@@ -9,10 +9,11 @@ import WalletView from './WalletView';
 export default async function WalletPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ user?: string; userId?: string }>;
+  searchParams?: Promise<{ user?: string; userId?: string; action?: string }>;
 }) {
   const resolvedSearchParams = searchParams ? await searchParams : {};
   const requestedUser = resolvedSearchParams?.user || resolvedSearchParams?.userId;
+  const initialOpenAddFund = resolvedSearchParams?.action === 'add-fund';
 
   const auth = await getEffectiveMemberAuth(requestedUser);
   if (!auth) redirect('/login');
@@ -148,6 +149,7 @@ export default async function WalletPage({
           initialFundRequests={initialFundRequests}
           companyPaymentDetails={companyPaymentDetails}
           packages={packages}
+          initialOpenAddFund={initialOpenAddFund}
         />
       </main>
     </div>

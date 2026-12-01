@@ -115,6 +115,7 @@ interface Props {
   initialFundRequests?: FundRequestItem[];
   companyPaymentDetails?: CompanyPaymentInfo;
   packages: PackageItem[];
+  initialOpenAddFund?: boolean;
 }
 
 export default function WalletView({
@@ -132,6 +133,7 @@ export default function WalletView({
     companyQrImageUrl: '/payment-qr.jpg',
   },
   packages,
+  initialOpenAddFund = false,
 }: Props) {
   const [wallet, setWallet] = useState<WalletData>(initialWallet);
   const [user, setUser] = useState<UserData>(initialUser);
@@ -148,7 +150,7 @@ export default function WalletView({
   const [showP2pTransferModal, setShowP2pTransferModal] = useState(false);
   const [showActivateIdModal, setShowActivateIdModal] = useState(false);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
-  const [showAddFundModal, setShowAddFundModal] = useState(false);
+  const [showAddFundModal, setShowAddFundModal] = useState(initialOpenAddFund);
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
 
   // Add Fund (Deposit Request) Form State
