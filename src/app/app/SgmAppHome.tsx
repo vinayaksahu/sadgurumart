@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import AppBottomNav from './AppBottomNav';
 import {
   ShoppingBag,
   Smartphone,
@@ -69,6 +70,16 @@ export default function SgmAppHome({
   const [searchQuery, setSearchQuery] = useState('');
   const [addedId, setAddedId] = useState<string | null>(null);
   const [comingSoonService, setComingSoonService] = useState<string | null>(null);
+  const [quickViewProduct, setQuickViewProduct] = useState<ProductItem | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tab') === 'store') {
+        setActiveTab('STORE');
+      }
+    }
+  }, []);
 
   const rechargeServices = [
     { name: 'Mobile', icon: Smartphone, color: 'text-blue-600 bg-blue-50' },
@@ -132,7 +143,7 @@ export default function SgmAppHome({
 
           <div className="flex items-center gap-2 shrink-0">
             <Link
-              href="/support"
+              href="/app/support"
               className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1 transition-colors"
             >
               <HelpCircle className="w-3.5 h-3.5" />
@@ -207,7 +218,7 @@ export default function SgmAppHome({
           </div>
 
           <Link
-            href="/cart"
+            href="/app/cart"
             className="px-3.5 py-2 rounded-xl bg-white text-[#144732] font-black text-xs shadow-sm flex items-center gap-1.5 shrink-0"
           >
             <ShoppingCart className="w-3.5 h-3.5" />
@@ -301,12 +312,13 @@ export default function SgmAppHome({
                     वॉलेट बैलेंस या ऑनलाइन पेमेंट से सीधे ऑर्डर करें
                   </p>
                 </div>
-                <Link
-                  href="/store"
-                  className="text-xs font-black text-[#144732] hover:underline shrink-0"
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('STORE')}
+                  className="text-xs font-black text-[#144732] hover:underline shrink-0 cursor-pointer"
                 >
                   View All &rarr;
-                </Link>
+                </button>
               </div>
 
               {/* Search Bar */}
@@ -382,7 +394,11 @@ export default function SgmAppHome({
                         </span>
                       )}
 
-                      <Link href={`/products/${p.slug}`} className="block mb-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setQuickViewProduct(p)}
+                        className="block mb-2.5 text-left w-full cursor-pointer"
+                      >
                         <div className="w-full h-32 rounded-xl bg-[#faf8f4] overflow-hidden flex items-center justify-center p-2">
                           <img
                             src={imgSrc}
@@ -396,7 +412,7 @@ export default function SgmAppHome({
                         <h3 className="text-xs font-black text-slate-800 line-clamp-2 leading-snug mt-0.5 min-h-[2rem]">
                           {p.title}
                         </h3>
-                      </Link>
+                      </button>
 
                       <div className="space-y-2 pt-1 border-t border-slate-100">
                         <div className="flex items-baseline gap-1.5">
@@ -474,69 +490,77 @@ export default function SgmAppHome({
         </div>
       )}
 
-      {/* Native-Style Fixed Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 px-2 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
-        <div className="max-w-3xl mx-auto grid grid-cols-5 items-center text-center">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('ALL');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className={`flex flex-col items-center gap-0.5 text-[10px] font-bold cursor-pointer ${
-              activeTab === 'ALL' ? 'text-[#144732]' : 'text-slate-500'
-            }`}
-          >
-            <Home className="w-5 h-5" />
-            <span>Home</span>
-          </button>
+      {/* Product Quick View Modal */}
+      {quickViewProduct && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl p-5 max-w-md w-full shadow-2xl border-t sm:border border-[#d4a359]/40 space-y-4 relative max-h-[85vh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setQuickViewProduct(null)}
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('STORE');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className={`flex flex-col items-center gap-0.5 text-[10px] font-bold cursor-pointer ${
-              activeTab === 'STORE' ? 'text-[#144732]' : 'text-slate-500'
-            }`}
-          >
-            <ShoppingBag className="w-5 h-5" />
-            <span>Store</span>
-          </button>
+            <div className="w-full h-48 rounded-2xl bg-[#faf8f4] flex items-center justify-center p-3">
+              <img
+                src={formatGoogleDriveUrl(quickViewProduct.images?.[0] || '/sgm_logo.png')}
+                alt={quickViewProduct.title}
+                className="w-full h-full object-contain"
+              />
+            </div>
 
-          <Link
-            href="/cart"
-            className="flex flex-col items-center gap-0.5 text-[10px] font-bold text-[#144732] relative"
-          >
-            <div className="w-11 h-11 -mt-5 rounded-full bg-[#144732] text-[#fef08a] flex items-center justify-center shadow-lg border-2 border-white relative">
-              <ShoppingCart className="w-5 h-5" />
-              {itemCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#d4a359] text-[#0b2b1e] text-[9px] font-black flex items-center justify-center">
-                  {itemCount}
+            <div>
+              <div className="text-[11px] font-bold text-[#92580a]">
+                {quickViewProduct.category?.name || 'SGM Mart'}
+              </div>
+              <h3 className="text-lg font-black text-[#144732] mt-0.5">
+                {quickViewProduct.title}
+              </h3>
+              <div className="flex items-baseline gap-2 mt-1.5">
+                <span className="text-xl font-black text-[#144732]">
+                  ₹{quickViewProduct.dpPrice}
                 </span>
+                {quickViewProduct.mrp > quickViewProduct.dpPrice && (
+                  <span className="text-xs text-slate-400 line-through font-semibold">
+                    ₹{quickViewProduct.mrp}
+                  </span>
+                )}
+              </div>
+              {quickViewProduct.description && (
+                <p className="text-xs text-slate-600 mt-2.5 leading-relaxed">
+                  {quickViewProduct.description}
+                </p>
               )}
             </div>
-            <span>Cart</span>
-          </Link>
 
-          <Link
-            href="/orders"
-            className="flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-500 hover:text-[#144732]"
-          >
-            <Package className="w-5 h-5" />
-            <span>Orders</span>
-          </Link>
-
-          <Link
-            href="/profile/edit"
-            className="flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-500 hover:text-[#144732]"
-          >
-            <User className="w-5 h-5" />
-            <span>Profile</span>
-          </Link>
+            <button
+              type="button"
+              onClick={() => {
+                handleAdd(quickViewProduct);
+                setQuickViewProduct(null);
+              }}
+              className="w-full py-3 rounded-2xl bg-[#144732] text-[#fef08a] font-black text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>Add to Cart (₹{quickViewProduct.dpPrice})</span>
+            </button>
+          </div>
         </div>
-      </nav>
+      )}
+
+      {/* Native-Style Fixed Bottom Navigation Bar */}
+      <AppBottomNav
+        activeTab={activeTab}
+        onHomeClick={() => {
+          setActiveTab('ALL');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onStoreClick={() => {
+          setActiveTab('STORE');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
     </div>
   );
 }
