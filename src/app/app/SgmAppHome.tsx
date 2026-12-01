@@ -201,29 +201,33 @@ export default function SgmAppHome({
           </button>
         </div>
 
-        {/* Wallet Balance Card for Shopping / Repurchase */}
-        <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#d4a359]/25 border border-[#d4a359] flex items-center justify-center text-[#fef08a] shrink-0">
-              <Wallet className="w-5 h-5" />
+        {/* Wallet & Cashback Wallet Cards */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-200">
+              <Wallet className="w-3.5 h-3.5 text-[#fef08a]" />
+              <span>Wallet</span>
             </div>
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-200">
-                Shopping &amp; Repurchase Wallet
-              </div>
-              <div className="text-lg font-black text-white">
-                ₹{totalRepurchaseWallet.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </div>
+            <div className="text-base sm:text-lg font-black text-white mt-0.5">
+              ₹{(wallet.mainBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[9px] text-slate-300 font-medium mt-0.5">
+              For Shopping &amp; Repurchase
             </div>
           </div>
 
-          <Link
-            href="/app/cart"
-            className="px-3.5 py-2 rounded-xl bg-white text-[#144732] font-black text-xs shadow-sm flex items-center gap-1.5 shrink-0"
-          >
-            <ShoppingCart className="w-3.5 h-3.5" />
-            <span>Cart ({itemCount})</span>
-          </Link>
+          <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#fef08a]">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Cashback Wallet</span>
+            </div>
+            <div className="text-base sm:text-lg font-black text-white mt-0.5">
+              ₹{(wallet.shoppingBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[9px] text-slate-300 font-medium mt-0.5">
+              5% usable per repurchase
+            </div>
+          </div>
         </div>
       </header>
 

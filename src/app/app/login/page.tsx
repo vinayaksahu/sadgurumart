@@ -170,11 +170,11 @@ export default function AppLoginPage() {
           </form>
 
           <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-center gap-4 text-[11px] font-semibold text-slate-500">
-            <Link href="/privacy-policy" className="hover:text-[#144732]">Privacy Policy</Link>
+            <Link href="/app/privacy-policy" className="hover:text-[#144732]">Privacy Policy</Link>
             <span>&bull;</span>
-            <Link href="/terms" className="hover:text-[#144732]">Terms</Link>
+            <Link href="/app/terms" className="hover:text-[#144732]">Terms</Link>
             <span>&bull;</span>
-            <Link href="/support" className="hover:text-[#144732]">Help</Link>
+            <Link href="/app/support" className="hover:text-[#144732]">Help</Link>
           </div>
         </div>
       </div>

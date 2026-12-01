@@ -25,7 +25,7 @@ export default function AppCartPage() {
 
   const [userWallet, setUserWallet] = useState({ shoppingBalance: 0, mainBalance: 0 });
   const [useRepurchaseWallet, setUseRepurchaseWallet] = useState(true);
-  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'ONLINE'>('COD');
+  const [paymentMethod] = useState<'ONLINE'>('ONLINE');
   const [showCheckout, setShowCheckout] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -325,16 +325,19 @@ export default function AppCartPage() {
                   />
                 </div>
 
-                {/* Wallet Option */}
+                {/* Cashback Wallet Option */}
                 <label className="flex items-center justify-between p-3 rounded-2xl bg-[#eaf5ed] border border-[#144732]/20 cursor-pointer">
-                  <div className="flex items-center gap-2.5">
-                    <Wallet className="w-4 h-4 text-[#144732]" />
+                  <div className="flex items-center gap-2.5 pr-2">
+                    <Wallet className="w-4 h-4 text-[#144732] shrink-0" />
                     <div>
                       <div className="text-xs font-black text-[#144732]">
-                        Use Shopping Wallet Balance
+                        Use Cashback Wallet Balance
                       </div>
                       <div className="text-[11px] text-slate-600">
-                        Available: ₹{availableWallet.toFixed(2)}
+                        Available: ₹{(userWallet.shoppingBalance || 0).toFixed(2)}
+                      </div>
+                      <div className="text-[10px] text-[#92580a] font-semibold">
+                        *Cashback Wallet balance से 5% ही उपयोग होता है
                       </div>
                     </div>
                   </div>
@@ -342,36 +345,19 @@ export default function AppCartPage() {
                     type="checkbox"
                     checked={useRepurchaseWallet}
                     onChange={(e) => setUseRepurchaseWallet(e.target.checked)}
-                    className="w-4 h-4 accent-[#144732]"
+                    className="w-4 h-4 accent-[#144732] shrink-0"
                   />
                 </label>
 
-                {/* Payment Method */}
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('COD')}
-                    className={`p-3 rounded-xl border font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                      paymentMethod === 'COD'
-                        ? 'bg-[#144732] text-[#fef08a] border-[#144732]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    <Truck className="w-4 h-4" />
-                    <span>Cash on Delivery</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('ONLINE')}
-                    className={`p-3 rounded-xl border font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                      paymentMethod === 'ONLINE'
-                        ? 'bg-[#144732] text-[#fef08a] border-[#144732]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    <Wallet className="w-4 h-4" />
-                    <span>Wallet / Online</span>
-                  </button>
+                {/* Main Wallet Balance Payment */}
+                <div className="p-3 rounded-2xl bg-[#144732] text-[#fef08a] flex items-center justify-between text-xs font-bold">
+                  <div className="flex items-center gap-2">
+                    <Wallet className="w-4 h-4 shrink-0" />
+                    <span>Use Main Wallet Balance</span>
+                  </div>
+                  <span className="font-black">
+                    ₹{(userWallet.mainBalance || 0).toFixed(2)}
+                  </span>
                 </div>
 
                 <button

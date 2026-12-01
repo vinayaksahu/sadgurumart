@@ -229,21 +229,21 @@ export default function AppProfileClient({ user }: AppProfileClientProps) {
         {/* Legal & Account Actions */}
         <div className="bg-white rounded-3xl p-4 border border-slate-100 shadow-sm space-y-2.5 text-xs">
           <div className="flex items-center justify-between py-2 border-b border-slate-100">
-            <Link href="/privacy-policy" className="font-bold text-slate-700 flex items-center gap-2">
+            <Link href="/app/privacy-policy" className="font-bold text-slate-700 flex items-center gap-2">
               <FileText className="w-4 h-4 text-[#144732]" />
               <span>Privacy Policy &amp; Terms</span>
             </Link>
-            <Link href="/terms" className="text-[#144732] font-black">
+            <Link href="/app/terms" className="text-[#144732] font-black">
               View &rarr;
             </Link>
           </div>
 
           <div className="flex items-center justify-between py-2 border-b border-slate-100">
-            <Link href="/delete-account" className="font-bold text-red-600 flex items-center gap-2">
+            <Link href="/app/delete-account" className="font-bold text-red-600 flex items-center gap-2">
               <Trash2 className="w-4 h-4" />
               <span>Delete Account (खाता हटाएं)</span>
             </Link>
-            <Link href="/delete-account" className="text-red-600 font-black">
+            <Link href="/app/delete-account" className="text-red-600 font-black">
               Manage &rarr;
             </Link>
           </div>
