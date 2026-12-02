@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
         slug: true,
         mrp: true,
         dpPrice: true,
+        joiningPrice: true,
         pv: true,
         bv: true,
         description: true,

@@ -224,6 +224,7 @@ model Product {
   description     String
   mrp             Float       // Maximum Retail Price
   dpPrice         Float       // Distributor Price
+  joiningPrice    Float?      // Joining / Activation Price (shown to new/inactive members)
   pv              Float       // Point Value (Activation & Matching)
   bv              Float       // Business Value (Repurchase Cashback)
   directIncome    Float       @default(0) // Direct Sponsor Income in ₹

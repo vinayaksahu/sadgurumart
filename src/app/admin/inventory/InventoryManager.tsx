@@ -33,6 +33,7 @@ interface Product {
   description: string;
   mrp: number;
   dpPrice: number;
+  joiningPrice?: number | null;
   pv: number;
   bv: number;
   directIncome?: number;
@@ -75,6 +76,7 @@ export default function InventoryManager({ initialProducts, categories }: Invent
   const [description, setDescription] = useState('');
   const [mrp, setMrp] = useState('199');
   const [dpPrice, setDpPrice] = useState('150');
+  const [joiningPrice, setJoiningPrice] = useState('');
   const [pv, setPv] = useState('15');
   const [bv, setBv] = useState('10');
   const [directIncome, setDirectIncome] = useState('0');
@@ -90,6 +92,7 @@ export default function InventoryManager({ initialProducts, categories }: Invent
     setDescription('');
     setMrp('199');
     setDpPrice('150');
+    setJoiningPrice('');
     setPv('15');
     setBv('10');
     setDirectIncome('0');
@@ -111,6 +114,7 @@ export default function InventoryManager({ initialProducts, categories }: Invent
     setDescription(p.description);
     setMrp(p.mrp.toString());
     setDpPrice(p.dpPrice.toString());
+    setJoiningPrice(p.joiningPrice != null ? p.joiningPrice.toString() : '');
     setPv(p.pv.toString());
     setBv(p.bv.toString());
     setDirectIncome((p.directIncome ?? 0).toString());
@@ -133,6 +137,7 @@ export default function InventoryManager({ initialProducts, categories }: Invent
         description,
         mrp: parseFloat(mrp),
         dpPrice: parseFloat(dpPrice),
+        joiningPrice: isActivation && joiningPrice !== '' ? parseFloat(joiningPrice) : null,
         pv: parseFloat(pv),
         bv: parseFloat(bv),
         directIncome: parseFloat(directIncome) || 0,
@@ -578,6 +583,27 @@ export default function InventoryManager({ initialProducts, categories }: Invent
                   <span>प्रोडक्ट लाइव रखें (Active Status)</span>
                 </label>
               </div>
+
+              {/* Joining Price (Only when Activation Package is checked) */}
+              {isActivation && (
+                <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/50">
+                  <label className="block text-[11px] font-black text-amber-800 mb-1">
+                    जॉइनिंग प्राइस (Joining Price ₹) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    placeholder="New member ID activation price"
+                    value={joiningPrice}
+                    onChange={(e) => setJoiningPrice(e.target.value)}
+                    className="w-full sm:w-64 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-bold text-amber-900 focus:outline-none focus:border-[#144732]"
+                  />
+                  <p className="text-[10px] text-amber-700 font-medium mt-1">
+                    नए मेंबर को ID एक्टिवेशन के समय यही प्राइस दिखेगा। एक्टिव होने के बाद रीपर्चेज और ऐप में DP प्राइस (₹{dpPrice || 0}) दिखेगा।
+                  </p>
+                </div>
+              )}
 
               {/* Description */}
               <div>

@@ -47,6 +47,7 @@ export default async function WalletPage({
         title: true,
         mrp: true,
         dpPrice: true,
+        joiningPrice: true,
         pv: true,
         bv: true,
         description: true,

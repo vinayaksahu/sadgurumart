@@ -102,6 +102,7 @@ interface PackageItem {
   title: string;
   mrp: number;
   dpPrice: number;
+  joiningPrice?: number | null;
   pv: number;
   bv: number;
   description: string;
@@ -1811,7 +1812,8 @@ export default function WalletView({
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                   {packages.map((pkg) => {
                     const isSelected = selectedPackageId === pkg.id;
-                    const canAfford = wallet.p2pBalance >= pkg.dpPrice;
+                    const pkgPrice = pkg.joiningPrice ?? pkg.dpPrice;
+                    const canAfford = wallet.p2pBalance >= pkgPrice;
 
                     return (
                       <div
@@ -1834,7 +1836,7 @@ export default function WalletView({
                           <div>
                             <div className="font-bold text-slate-900">{pkg.title}</div>
                             <div className="text-[10px] text-slate-500 mt-0.5">
-                              MRP: <del>₹{pkg.mrp}</del> • <strong>DP: ₹{pkg.dpPrice}</strong>
+                              MRP: <del>₹{pkg.mrp}</del> • <strong>Joining: ₹{pkgPrice}</strong>
                             </div>
                           </div>
                         </div>
@@ -1857,8 +1859,8 @@ export default function WalletView({
               {selectedPackage && (
                 <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1">
                   <div className="flex justify-between">
-                    <span className="text-slate-500">पैकेज राशि (DP Price):</span>
-                    <strong className="text-slate-900 font-mono">₹{selectedPackage.dpPrice}</strong>
+                    <span className="text-slate-500">पैकेज राशि (Joining Price):</span>
+                    <strong className="text-slate-900 font-mono">₹{selectedPackage.joiningPrice ?? selectedPackage.dpPrice}</strong>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">क्रेडिट होने वाले पॉइंट्स:</span>
@@ -1866,9 +1868,9 @@ export default function WalletView({
                   </div>
                   <div className="flex justify-between border-t border-slate-200 pt-1 mt-1">
                     <span className="font-bold text-slate-700">P2P वॉलेट से कटेगा:</span>
-                    <strong className="text-red-600 font-black font-mono">₹{selectedPackage.dpPrice}</strong>
+                    <strong className="text-red-600 font-black font-mono">₹{selectedPackage.joiningPrice ?? selectedPackage.dpPrice}</strong>
                   </div>
-                  {wallet.p2pBalance < selectedPackage.dpPrice && (
+                  {wallet.p2pBalance < (selectedPackage.joiningPrice ?? selectedPackage.dpPrice) && (
                     <div className="text-red-600 font-bold text-[11px] pt-1 flex items-center gap-1">
                       <AlertTriangle className="w-3.5 h-3.5" />
                       <span>अपर्याप्त बैलेंस। कृपया मेन वॉलेट से P2P में फंड बदलें।</span>
@@ -1882,7 +1884,7 @@ export default function WalletView({
                 disabled={
                   activationLoading ||
                   !selectedPackage ||
-                  wallet.p2pBalance < selectedPackage.dpPrice ||
+                  wallet.p2pBalance < (selectedPackage.joiningPrice ?? selectedPackage.dpPrice) ||
                   (activationTarget === 'OTHER' && !verifiedTargetMember)
                 }
                 className="w-full py-3 rounded-xl bg-gradient-to-r from-[#144732] to-[#0b2b1e] hover:opacity-95 text-white font-black text-xs shadow-lg transition-transform hover:scale-[1.01] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
@@ -1891,7 +1893,7 @@ export default function WalletView({
                 <span>
                   {activationLoading
                     ? 'प्रोसेस हो रहा है...'
-                    : `₹${selectedPackage?.dpPrice || 0} भुगतान कर तुरंत एक्टिवेट करें`}
+                    : `₹${selectedPackage ? (selectedPackage.joiningPrice ?? selectedPackage.dpPrice) : 0} भुगतान कर तुरंत एक्टिवेट करें`}
                 </span>
               </button>
             </form>

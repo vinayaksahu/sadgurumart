@@ -65,6 +65,7 @@ export async function POST(req: Request) {
       description, 
       mrp, 
       dpPrice, 
+      joiningPrice,
       pv, 
       bv, 
       directIncome,
@@ -99,6 +100,7 @@ export async function POST(req: Request) {
         description: description ? description.trim() : title.trim(),
         mrp: parseFloat(mrp),
         dpPrice: parseFloat(dpPrice),
+        joiningPrice: isActivation && joiningPrice !== undefined && joiningPrice !== '' && joiningPrice !== null ? parseFloat(joiningPrice) : null,
         pv: pv ? parseFloat(pv) : 0,
         bv: bv ? parseFloat(bv) : 0,
         directIncome: directIncome ? parseFloat(directIncome) : 0,
@@ -132,6 +134,7 @@ export async function PUT(req: Request) {
       description, 
       mrp, 
       dpPrice, 
+      joiningPrice,
       pv, 
       bv, 
       directIncome,
@@ -156,6 +159,9 @@ export async function PUT(req: Request) {
     if (description !== undefined) updateData.description = description.trim();
     if (mrp !== undefined) updateData.mrp = parseFloat(mrp);
     if (dpPrice !== undefined) updateData.dpPrice = parseFloat(dpPrice);
+    if (joiningPrice !== undefined) {
+      updateData.joiningPrice = joiningPrice !== '' && joiningPrice !== null ? parseFloat(joiningPrice) : null;
+    }
     if (pv !== undefined) updateData.pv = parseFloat(pv);
     if (bv !== undefined) updateData.bv = parseFloat(bv);
     if (directIncome !== undefined) updateData.directIncome = parseFloat(directIncome);

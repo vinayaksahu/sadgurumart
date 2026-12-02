@@ -49,10 +49,11 @@ export async function POST(req: NextRequest) {
     }
 
     // Check P2P Wallet Balance
-    if (sender.wallet.p2pBalance < product.dpPrice) {
+    const activationPrice = product.joiningPrice ?? product.dpPrice;
+    if (sender.wallet.p2pBalance < activationPrice) {
       return NextResponse.json(
         { 
-          error: `अपर्याप्त P2P वॉलेट बैलेंस। पैकेज कीमत ₹${product.dpPrice} है, जबकि आपका P2P बैलेंस ₹${sender.wallet.p2pBalance.toFixed(2)} है।` 
+          error: `अपर्याप्त P2P वॉलेट बैलेंस। पैकेज कीमत ₹${activationPrice} है, जबकि आपका P2P बैलेंस ₹${sender.wallet.p2pBalance.toFixed(2)} है।` 
         },
         { status: 400 }
       );
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
       const updatedSenderWallet = await tx.wallet.update({
         where: { id: sender.wallet!.id },
         data: {
-          p2pBalance: { decrement: product.dpPrice },
+          p2pBalance: { decrement: activationPrice },
         },
       });
 
@@ -112,8 +113,8 @@ export async function POST(req: NextRequest) {
           orderNumber,
           userId: targetUser.id,
           totalMrp: product.mrp,
-          totalDp: product.dpPrice,
-          totalDiscount: Math.max(0, product.mrp - product.dpPrice),
+          totalDp: activationPrice,
+          totalDiscount: Math.max(0, product.mrp - activationPrice),
           deliveryFee: 0,
           totalPV: product.pv,
           totalBV: 0, // Activation packages generate Binary PV only; Repurchase BV is 0
@@ -133,7 +134,7 @@ export async function POST(req: NextRequest) {
                 productId: product.id,
                 quantity: 1,
                 unitMrp: product.mrp,
-                unitDp: product.dpPrice,
+                unitDp: activationPrice,
                 unitPV: product.pv,
                 unitBV: 0,
               },
@@ -148,7 +149,7 @@ export async function POST(req: NextRequest) {
           walletId: sender.wallet!.id,
           type: isSelf ? 'PACKAGE_ACTIVATION_SELF' : 'PACKAGE_ACTIVATION_OTHER',
           walletScope: 'P2P',
-          amount: -product.dpPrice,
+          amount: -activationPrice,
           closingBalance: updatedSenderWallet.p2pBalance,
           counterpartyUserCode: targetUser.userCode,
           counterpartyName: targetUser.name,
@@ -172,7 +173,7 @@ export async function POST(req: NextRequest) {
           });
         }
 
-        cashbackAmount = parseFloat(product.dpPrice.toFixed(2));
+        cashbackAmount = parseFloat(activationPrice.toFixed(2));
         if (cashbackAmount > 0) {
           const updatedTargetWallet = await tx.wallet.update({
             where: { id: targetWallet.id },
@@ -234,7 +235,7 @@ export async function POST(req: NextRequest) {
       product: {
         title: product.title,
         pv: product.pv,
-        dpPrice: product.dpPrice,
+        dpPrice: activationPrice,
       },
       p2pBalance: result.newBalance,
     });
