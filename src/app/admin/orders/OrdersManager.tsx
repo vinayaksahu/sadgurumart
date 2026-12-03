@@ -390,10 +390,15 @@ export default function OrdersManager() {
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-3 max-w-xs truncate">
-                        <span className="font-medium text-slate-700">
-                          {ord.items.map((it) => `${it.product?.title || 'उत्पाद'} (x${it.quantity})`).join(', ')}
-                        </span>
+                      <td className="py-3.5 px-3 min-w-[220px]">
+                        <ul className="space-y-1">
+                          {ord.items.map((it, idx) => (
+                            <li key={idx} className="text-xs font-medium text-slate-700 leading-snug">
+                              <span>{it.product?.title || 'उत्पाद'}</span>{' '}
+                              <span className="font-bold text-[#144732]">(x{it.quantity})</span>
+                            </li>
+                          ))}
+                        </ul>
                       </td>
 
                       <td className="py-3.5 px-3 text-right font-black text-slate-900 font-mono">

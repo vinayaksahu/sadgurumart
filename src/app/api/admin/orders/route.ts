@@ -95,7 +95,7 @@ export async function PATCH(req: NextRequest) {
 
     const existingOrder = await prisma.order.findUnique({
       where: { id: orderId },
-      include: { user: true },
+      include: { user: true, items: true },
     });
 
     if (!existingOrder) {
@@ -118,9 +118,38 @@ export async function PATCH(req: NextRequest) {
       };
     }
 
-    const updated = await prisma.order.update({
-      where: { id: orderId },
-      data: updateData,
+    const wasDispatched =
+      existingOrder.orderStatus === 'SHIPPED' || existingOrder.orderStatus === 'DELIVERED';
+    const isNowDispatched =
+      orderStatus === 'SHIPPED' || orderStatus === 'DELIVERED';
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (!wasDispatched && isNowDispatched) {
+        for (const item of existingOrder.items) {
+          const prod = await tx.product.findUnique({
+            where: { id: item.productId },
+            select: { stockQuantity: true },
+          });
+          if (prod) {
+            await tx.product.update({
+              where: { id: item.productId },
+              data: { stockQuantity: Math.max(0, prod.stockQuantity - item.quantity) },
+            });
+          }
+        }
+      } else if (wasDispatched && orderStatus === 'CANCELLED') {
+        for (const item of existingOrder.items) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stockQuantity: { increment: item.quantity } },
+          });
+        }
+      }
+
+      return tx.order.update({
+        where: { id: orderId },
+        data: updateData,
+      });
     });
 
     return NextResponse.json({
