@@ -39,6 +39,7 @@ interface ProductItem {
   dpPrice: number;
   pv: number;
   bv: number;
+  isActivation?: boolean;
   description: string;
   images?: string[];
   category?: { id: string; name: string; slug: string } | null;
@@ -49,6 +50,7 @@ interface SgmAppHomeProps {
     name: string;
     userCode: string;
     mobile: string;
+    isActive?: boolean;
   };
   wallet: {
     shoppingBalance: number;
@@ -100,6 +102,7 @@ export default function SgmAppHome({
   ];
 
   const filteredProducts = products.filter((p) => {
+    if (!user.isActive && !p.isActivation) return false;
     const matchesCat =
       selectedCategory === 'ALL' || p.category?.id === selectedCategory;
     const matchesSearch =

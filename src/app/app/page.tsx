@@ -22,6 +22,7 @@ export default async function MobileAppHomePage() {
         name: true,
         userCode: true,
         mobile: true,
+        isActive: true,
         wallet: {
           select: {
             shoppingBalance: true,
@@ -71,6 +72,7 @@ export default async function MobileAppHomePage() {
           name: user.name,
           userCode: user.userCode,
           mobile: user.mobile,
+          isActive: user.isActive,
         }}
         wallet={{
           shoppingBalance: wallet.shoppingBalance || 0,

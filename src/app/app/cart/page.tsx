@@ -25,7 +25,7 @@ export default function AppCartPage() {
 
   const [userWallet, setUserWallet] = useState({ shoppingBalance: 0, mainBalance: 0 });
   const [useRepurchaseWallet, setUseRepurchaseWallet] = useState(true);
-  const [paymentMethod] = useState<'ONLINE'>('ONLINE');
+  const [paymentMethod] = useState<'WALLET'>('WALLET');
   const [showCheckout, setShowCheckout] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -65,8 +65,12 @@ export default function AppCartPage() {
   }, []);
 
   const deliveryFee = totalDp >= 500 || totalDp === 0 ? 0 : 50;
-  const grandTotal = totalDp + deliveryFee;
-  const availableWallet = (userWallet.shoppingBalance || 0) + (userWallet.mainBalance || 0);
+  const repurchaseDiscount =
+    useRepurchaseWallet && userWallet.shoppingBalance > 0
+      ? Math.min(userWallet.shoppingBalance, parseFloat((totalDp * 0.05).toFixed(2)))
+      : 0;
+  const grandTotal = Math.max(0, totalDp - repurchaseDiscount) + deliveryFee;
+  const hasInsufficientBalance = (userWallet.mainBalance || 0) < grandTotal;
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -360,9 +364,15 @@ export default function AppCartPage() {
                   </span>
                 </div>
 
+                {hasInsufficientBalance && (
+                  <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
+                    अपर्याप्त मेन वॉलेट बैलेंस। ऑर्डर कन्फर्म करने के लिए कृपया मेन वॉलेट में कम से कम ₹{grandTotal.toFixed(2)} रखें।
+                  </div>
+                )}
+
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || hasInsufficientBalance}
                   className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#d4a359] via-[#fef08a] to-[#bc853c] text-[#0b2b1e] font-black text-sm shadow-md disabled:opacity-50 cursor-pointer"
                 >
                   {loading ? 'Placing Order...' : `Confirm Order (₹${grandTotal.toLocaleString('en-IN')})`}
