@@ -13,6 +13,7 @@ interface ProductCardProps {
     slug: string;
     mrp: number;
     dpPrice: number;
+    joiningPrice?: number | null;
     pv: number;
     bv: number;
     isActivation?: boolean;
@@ -20,17 +21,19 @@ interface ProductCardProps {
     category?: { name: string; slug: string };
     images?: string[];
   };
+  isUserActive?: boolean;
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({ product, isUserActive = false }: ProductCardProps) {
   const { addToCart } = useCart();
   const [added, setAdded] = useState(false);
 
-  const discountPercent = Math.round(((product.mrp - product.dpPrice) / product.mrp) * 100);
+  const effectivePrice = !isUserActive && product.joiningPrice ? product.joiningPrice : product.dpPrice;
+  const discountPercent = Math.round(((product.mrp - effectivePrice) / product.mrp) * 100);
 
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault();
-    addToCart(product, 1);
+    addToCart({ ...product, dpPrice: effectivePrice }, 1);
     setAdded(true);
     setTimeout(() => setAdded(false), 1200);
   };
@@ -102,7 +105,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             MRP ₹{product.mrp}
           </div>
           <div className="text-xl font-black text-[#144732] leading-none">
-            ₹{product.dpPrice} <span className="text-[11px] font-bold text-slate-500">DP</span>
+            ₹{effectivePrice}
           </div>
         </div>
 

@@ -59,13 +59,19 @@ export async function POST(req: NextRequest) {
     let totalBV = 0;
     let activationPV = 0;
 
+    const orderUser = userId
+      ? await prisma.user.findUnique({ where: { id: userId }, select: { isActive: true } })
+      : null;
+    const isUserActive = Boolean(orderUser?.isActive);
+
     const orderItemsData = items.map((item: any) => {
       const p = productMap.get(item.id);
       if (!p) throw new Error(`Product not found: ${item.id}`);
 
       const qty = item.quantity || 1;
+      const effectiveDp = !isUserActive && (p as any).joiningPrice ? (p as any).joiningPrice : p.dpPrice;
       totalMrp += p.mrp * qty;
-      totalDp += p.dpPrice * qty;
+      totalDp += effectiveDp * qty;
 
       // Only Activation products generate Binary PV and Reward Points (RP)
       // Activation products do NOT generate Repurchase BV
@@ -81,7 +87,7 @@ export async function POST(req: NextRequest) {
         productId: p.id,
         quantity: qty,
         unitMrp: p.mrp,
-        unitDp: p.dpPrice,
+        unitDp: effectiveDp,
         unitPV: p.isActivation ? p.pv : 0,
         unitBV: p.isActivation ? 0 : p.bv,
       };

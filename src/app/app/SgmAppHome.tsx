@@ -37,6 +37,7 @@ interface ProductItem {
   slug: string;
   mrp: number;
   dpPrice: number;
+  joiningPrice?: number | null;
   pv: number;
   bv: number;
   isActivation?: boolean;
@@ -112,8 +113,12 @@ export default function SgmAppHome({
     return matchesCat && matchesSearch;
   });
 
+  const getEffectivePrice = (p: ProductItem) =>
+    !user.isActive && p.joiningPrice ? p.joiningPrice : p.dpPrice;
+
   const handleAdd = (product: ProductItem) => {
-    addToCart(product as any, 1);
+    const effectivePrice = getEffectivePrice(product);
+    addToCart({ ...product, dpPrice: effectivePrice } as any, 1);
     setAddedId(product.id);
     setTimeout(() => setAddedId(null), 1100);
   };
@@ -382,8 +387,8 @@ export default function SgmAppHome({
               <div className="grid grid-cols-2 gap-3">
                 {filteredProducts.map((p) => {
                   const discount =
-                    p.mrp > p.dpPrice
-                      ? Math.round(((p.mrp - p.dpPrice) / p.mrp) * 100)
+                    p.mrp > getEffectivePrice(p)
+                      ? Math.round(((p.mrp - getEffectivePrice(p)) / p.mrp) * 100)
                       : 0;
                   const imgSrc = formatGoogleDriveUrl(
                     p.images?.[0] || '/sgm_logo.png'
@@ -424,9 +429,9 @@ export default function SgmAppHome({
                       <div className="space-y-2 pt-1 border-t border-slate-100">
                         <div className="flex items-baseline gap-1.5">
                           <span className="text-sm font-black text-[#144732]">
-                            ₹{p.dpPrice}
+                            ₹{getEffectivePrice(p)}
                           </span>
-                          {p.mrp > p.dpPrice && (
+                          {p.mrp > getEffectivePrice(p) && (
                             <span className="text-[10px] text-slate-400 line-through font-semibold">
                               ₹{p.mrp}
                             </span>
@@ -526,9 +531,9 @@ export default function SgmAppHome({
               </h3>
               <div className="flex items-baseline gap-2 mt-1.5">
                 <span className="text-xl font-black text-[#144732]">
-                  ₹{quickViewProduct.dpPrice}
+                  ₹{getEffectivePrice(quickViewProduct)}
                 </span>
-                {quickViewProduct.mrp > quickViewProduct.dpPrice && (
+                {quickViewProduct.mrp > getEffectivePrice(quickViewProduct) && (
                   <span className="text-xs text-slate-400 line-through font-semibold">
                     ₹{quickViewProduct.mrp}
                   </span>
@@ -550,7 +555,7 @@ export default function SgmAppHome({
               className="w-full py-3 rounded-2xl bg-[#144732] text-[#fef08a] font-black text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>Add to Cart (₹{quickViewProduct.dpPrice})</span>
+              <span>Add to Cart (₹{getEffectivePrice(quickViewProduct)})</span>
             </button>
           </div>
         </div>
