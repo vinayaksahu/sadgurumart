@@ -25,6 +25,17 @@ export async function GET(req: NextRequest) {
       isActive: true,
       rank: true,
       mobile: true,
+      email: true,
+      addressLine: true,
+      city: true,
+      state: true,
+      pincode: true,
+      wallet: {
+        select: {
+          mainBalance: true,
+          shoppingBalance: true,
+        },
+      },
     },
   });
 
