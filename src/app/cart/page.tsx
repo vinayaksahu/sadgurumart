@@ -20,7 +20,28 @@ export default function CartPage() {
     itemCount,
   } = useCart();
 
-  const deliveryFee = totalDp >= 500 || totalDp === 0 ? 0 : 50;
+  const [deliveryConfig, setDeliveryConfig] = React.useState({ deliveryCharge: 50, freeDeliveryMinOrder: 500 });
+
+  React.useEffect(() => {
+    fetch('/api/public/settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.settings) {
+          setDeliveryConfig({
+            deliveryCharge: data.settings.deliveryCharge ?? 50,
+            freeDeliveryMinOrder: data.settings.freeDeliveryMinOrder ?? 500,
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const deliveryFee =
+    totalDp === 0 || deliveryConfig.deliveryCharge <= 0
+      ? 0
+      : deliveryConfig.freeDeliveryMinOrder > 0 && totalDp >= deliveryConfig.freeDeliveryMinOrder
+      ? 0
+      : deliveryConfig.deliveryCharge;
   const finalTotal = totalDp + deliveryFee;
 
   return (

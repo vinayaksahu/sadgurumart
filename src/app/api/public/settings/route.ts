@@ -44,6 +44,10 @@ export async function GET() {
         companyUpiId: (settings as any).companyUpiId || '6267392508-1@nyes',
         companyQrImageUrl: (settings as any).companyQrImageUrl || '/payment-qr.jpg',
 
+        // Delivery Charge
+        deliveryCharge: (settings as any).deliveryCharge ?? 50,
+        freeDeliveryMinOrder: (settings as any).freeDeliveryMinOrder ?? 500,
+
         updatedAt: settings.updatedAt,
       },
     });

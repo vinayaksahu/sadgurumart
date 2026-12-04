@@ -556,6 +556,8 @@ model SystemSetting {
   autoPoolEnabled         Boolean  @default(true)
   activationCashbackPercent Float  @default(100) // 100% cashback on ID activation
   repurchaseWalletUsagePercent Float @default(5) // Max 5% of product price can be paid from Repurchase Wallet
+  deliveryCharge          Float    @default(50) // Delivery charge in ₹ (0 = free delivery)
+  freeDeliveryMinOrder    Float    @default(500) // Minimum order amount for free delivery (0 = no free threshold)
 
   // Closing Mode Configuration
   closingMode             String   @default("INSTANT") // "INSTANT" | "MIDNIGHT_12AM"

@@ -4,6 +4,7 @@ import { verifyUserToken } from '@/lib/auth/jwt';
 import { propagateBinaryVolume } from '@/lib/mlm/binaryEngine';
 import { creditDirectReferralBonus } from '@/lib/mlm/royaltyEngine';
 import { getShiprocketConfig, createShiprocketOrder } from '@/lib/shiprocket';
+import { getSystemSettings } from '@/lib/settings';
 
 export async function POST(req: NextRequest) {
   try {
@@ -86,7 +87,15 @@ export async function POST(req: NextRequest) {
       };
     });
 
-    const deliveryFee = totalDp >= 500 ? 0 : 50;
+    const sysSettings = await getSystemSettings();
+    const deliveryChargeAmount = (sysSettings as any)?.deliveryCharge ?? 50;
+    const freeMinOrder = (sysSettings as any)?.freeDeliveryMinOrder ?? 500;
+    const deliveryFee =
+      deliveryChargeAmount <= 0
+        ? 0
+        : freeMinOrder > 0 && totalDp >= freeMinOrder
+        ? 0
+        : deliveryChargeAmount;
     const baseDiscount = Math.max(0, totalMrp - totalDp);
 
     // Repurchase Wallet (Shopping Balance) usage: max 5% of product price (totalDp)

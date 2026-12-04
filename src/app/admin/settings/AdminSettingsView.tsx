@@ -445,6 +445,52 @@ export default function AdminSettingsView({ initialSettings, isSuperAdmin }: Pro
                 <span className="text-[10px] text-slate-500">सदस्य कम से कम इतनी राशि का विड्रॉल लगा सकता है</span>
               </div>
 
+              {/* Delivery Charge (₹) */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-black text-slate-700 flex items-center justify-between">
+                  <span>Delivery Charge (₹)</span>
+                  <button
+                    type="button"
+                    onClick={() => handleInputChange('deliveryCharge', 0)}
+                    className="text-[10px] font-bold text-red-600 hover:underline cursor-pointer"
+                  >
+                    Remove (₹0)
+                  </button>
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={formData.deliveryCharge ?? 50}
+                    onChange={(e) => handleInputChange('deliveryCharge', e.target.value)}
+                    className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold focus:bg-white focus:border-[#144732] focus:outline-none"
+                  />
+                  <span className="absolute left-3 top-2.5 text-xs text-slate-400 font-bold">₹</span>
+                </div>
+                <span className="text-[10px] text-slate-500">डिलीवरी शुल्क (0 रखने पर सभी ऑर्डर पर डिलीवरी फ्री होगी)</span>
+              </div>
+
+              {/* Free Delivery Min Order (₹) */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-black text-slate-700 flex items-center justify-between">
+                  <span>Free Delivery Min Order (₹)</span>
+                  <span className="text-[10px] text-slate-400">Default: ₹500</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={formData.freeDeliveryMinOrder ?? 500}
+                    onChange={(e) => handleInputChange('freeDeliveryMinOrder', e.target.value)}
+                    className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold focus:bg-white focus:border-[#144732] focus:outline-none"
+                  />
+                  <span className="absolute left-3 top-2.5 text-xs text-slate-400 font-bold">₹</span>
+                </div>
+                <span className="text-[10px] text-slate-500">इस राशि से ऊपर के ऑर्डर पर डिलीवरी फ्री (0 = हमेशा चार्ज लागू)</span>
+              </div>
+
               {/* Recharge Cashback % */}
               <div className="space-y-1.5">
                 <label className="text-xs font-black text-slate-700 flex items-center justify-between">
