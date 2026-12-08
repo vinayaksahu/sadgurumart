@@ -7,7 +7,6 @@ import { prisma } from '@/lib/prisma';
 import { getSystemSettings } from '@/lib/settings';
 import AdminNoticeBanner from '@/components/AdminNoticeBanner';
 import AdminPopupModal from '@/components/AdminPopupModal';
-import HeroPopupModal from '@/components/HeroPopupModal';
 import { 
   ShoppingBag, 
   Sparkles, 
@@ -87,9 +86,6 @@ export default async function HomePage() {
           />
         </div>
       )}
-
-      {/* Hero Promotional Poster Popup */}
-      <HeroPopupModal />
 
       {/* Global Screen Popup Modal (If enabled for ALL or GUESTS) */}
       {settings?.popupEnabled && (settings.popupTarget === 'ALL' || settings.popupTarget === 'GUESTS') && (
