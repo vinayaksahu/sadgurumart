@@ -69,22 +69,22 @@ export default async function RechargePage(props: RechargePageProps) {
           </div>
         </div>
 
-        {/* Coming Soon Notice Banner */}
-        <div className="bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-white border-2 border-dashed border-amber-400 rounded-3xl p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
-            <Clock className="w-6 h-6 animate-pulse" />
+        {/* KwikAPI Testing Mode Notice Banner */}
+        <div className="bg-gradient-to-r from-emerald-500/15 via-emerald-500/5 to-white border-2 border-dashed border-emerald-400 rounded-3xl p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md">
+            <Zap className="w-6 h-6" />
           </div>
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-black text-amber-950">
-                यूटिलिटी व बिल पेमेंट्स सेवा शीघ्र लाइव होगी!
+              <h2 className="text-base font-black text-emerald-950">
+                KwikAPI रिचार्ज गेटवे टेस्टिंग के लिए तैयार है!
               </h2>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-200 text-amber-900">
-                Under Integration
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-200 text-emerald-900">
+                Testing Active
               </span>
             </div>
-            <p className="text-xs text-amber-900/80 mt-1 leading-relaxed font-medium">
-              प्रिय सदस्य, SGM Mart पर डायरेक्ट ऑपरेटर एवं BBPS (Bharat BillPay) गेटवे इंटीग्रेशन प्रक्रिया प्रगति पर है। बहुत जल्द आप अपने सभी मोबाइल, डीटीएच व बिल पेमेंट्स पर 2.50% फ्लैट कैशबैक सीधे वॉलेट में प्राप्त कर सकेंगे।
+            <p className="text-xs text-emerald-900/80 mt-1 leading-relaxed font-medium">
+              अब आप मोबाइल व डीटीएच रिचार्ज का टेस्ट कर सकते हैं। सफल रिचार्ज पर 2.50% कैशबैक सीधे आपके शॉपिंग वॉलेट में क्रेडिट होगा। (फेलियर टेस्ट करने के लिए 0000 पर समाप्त होने वाला नंबर उपयोग करें।)
             </p>
           </div>
         </div>

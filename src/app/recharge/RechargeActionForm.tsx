@@ -179,22 +179,16 @@ export default function RechargeActionForm() {
         </div>
       )}
 
-      {/* Coming Soon Notice and Disabled Button */}
-      <div className="space-y-3">
-        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-2">
-          <Clock className="w-4 h-4 text-amber-600 shrink-0 animate-pulse" />
-          <span>यह सेवा शीघ्र उपलब्ध होगी (Recharge Gateway Integration in progress)</span>
-        </div>
-
-        <button
-          type="button"
-          disabled
-          className="w-full py-4 px-6 rounded-2xl bg-slate-200 border border-slate-300 text-slate-500 font-black text-sm flex items-center justify-center gap-2 cursor-not-allowed shadow-none"
-        >
-          <Lock className="w-4 h-4 text-slate-400" />
-          <span>🔒 सेवा शीघ्र उपलब्ध होगी (Coming Soon)</span>
-        </button>
-      </div>
+      {/* Submit Button */}
+      <button
+        type="submit"
+        disabled={loading}
+        className="w-full py-4 px-6 rounded-2xl bg-[#144732] hover:bg-[#0f3626] disabled:opacity-60 text-white font-black text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md"
+      >
+        <Zap className="w-4 h-4 text-[#fef08a]" />
+        <span>{loading ? 'रिचार्ज प्रोसेस हो रहा है...' : 'रिचार्ज करें (Proceed to Recharge)'}</span>
+        {!loading && <ArrowRight className="w-4 h-4" />}
+      </button>
     </form>
   );
 }
