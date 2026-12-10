@@ -52,8 +52,8 @@ export default async function RechargePage(props: RechargePageProps) {
               <h1 className="text-2xl font-black text-[#144732] tracking-tight">
                 यूटिलिटी रिचार्ज एवं 2.50% कैशबैक पोर्टल
               </h1>
-              <span className="px-3 py-1 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300 shadow-xs">
-                शीघ्र उपलब्ध (Coming Soon)
+              <span className="px-3 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-xs">
+                KwikAPI Testing Ready
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-1">

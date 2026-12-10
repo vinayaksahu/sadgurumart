@@ -1,12 +1,179 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getEffectiveMemberAuth } from '@/lib/auth/session';
+import { executeKwikApiRecharge, getKwikApiOpid } from '@/lib/kwikapi';
 
-/**
- * Utility Recharge API Route
- * Marked as Coming Soon until direct BBPS / telco operator integration is completed.
- */
 export async function POST(req: NextRequest) {
-  return NextResponse.json(
-    { error: 'यूटिलिटी रिचार्ज सेवा शीघ्र प्रारंभ होगी (Recharge service is coming soon).' },
-    { status: 400 }
-  );
+  try {
+    const auth = await getEffectiveMemberAuth();
+    if (!auth) {
+      return NextResponse.json({ error: 'Unauthorized. Please login first.' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const { serviceType, operatorName, targetNumber, rechargeAmount } = body ?? {};
+
+    if (serviceType !== 'MOBILE_RECHARGE' && serviceType !== 'DTH_RECHARGE') {
+      return NextResponse.json({ error: 'Invalid service type.' }, { status: 400 });
+    }
+
+    const opid = getKwikApiOpid(String(operatorName || ''));
+    if (!opid) {
+      return NextResponse.json({ error: 'Unsupported operator selected.' }, { status: 400 });
+    }
+
+    const cleanNumber = String(targetNumber || '').trim();
+    if (!cleanNumber || cleanNumber.length < 6 || cleanNumber.length > 20) {
+      return NextResponse.json(
+        { error: 'कृपया सही मोबाइल नंबर या DTH सब्सक्राइबर ID दर्ज करें।' },
+        { status: 400 }
+      );
+    }
+
+    const amount = Number(rechargeAmount);
+    if (!Number.isFinite(amount) || amount < 10) {
+      return NextResponse.json(
+        { error: 'रिचार्ज राशि कम से कम ₹10 होनी चाहिए।' },
+        { status: 400 }
+      );
+    }
+
+    const cashback = parseFloat((amount * 0.025).toFixed(2));
+    const orderId = `SGM${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
+
+    // 1. Verify wallet balance and deduct atomically before calling KwikAPI
+    const wallet = await prisma.wallet.findUnique({
+      where: { userId: auth.userId },
+    });
+
+    if (!wallet || wallet.shoppingBalance < amount) {
+      return NextResponse.json(
+        { error: 'अपर्याप्त शॉपिंग वॉलेट बैलेंस (Insufficient Shopping Balance).' },
+        { status: 400 }
+      );
+    }
+
+    const debitedWallet = await prisma.$transaction(async (tx) => {
+      const updated = await tx.wallet.update({
+        where: { id: wallet.id },
+        data: { shoppingBalance: { decrement: amount } },
+      });
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: wallet.id,
+          type: 'WALLET_PURCHASE',
+          walletScope: 'SHOPPING',
+          amount: -amount,
+          closingBalance: updated.shoppingBalance,
+          referenceId: orderId,
+          remarks: `${operatorName} Recharge (${cleanNumber})`,
+        },
+      });
+
+      return updated;
+    });
+
+    // 2. Call KwikAPI
+    const kwikResult = await executeKwikApiRecharge({
+      number: cleanNumber,
+      amount,
+      opid,
+      orderId,
+    });
+
+    // 3. Handle FAILED -> Refund shoppingBalance
+    if (kwikResult.status === 'FAILED') {
+      await prisma.$transaction(async (tx) => {
+        const refunded = await tx.wallet.update({
+          where: { id: wallet.id },
+          data: { shoppingBalance: { increment: amount } },
+        });
+
+        await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.id,
+            type: 'SYSTEM_CREDIT',
+            walletScope: 'SHOPPING',
+            amount: amount,
+            closingBalance: refunded.shoppingBalance,
+            referenceId: orderId,
+            remarks: `Refund for failed ${operatorName} recharge (${cleanNumber})`,
+          },
+        });
+
+        await tx.utilityRecharge.create({
+          data: {
+            userId: auth.userId,
+            serviceType,
+            operatorName,
+            targetNumber: cleanNumber,
+            rechargeAmount: amount,
+            cashbackEarned: 0,
+            status: 'FAILED',
+            operatorTxId: kwikResult.operatorTxId || orderId,
+          },
+        });
+      });
+
+      return NextResponse.json(
+        { error: kwikResult.message || 'रिचार्ज विफल रहा, राशि आपके वॉलेट में वापस कर दी गई है।' },
+        { status: 400 }
+      );
+    }
+
+    // 4. Handle SUCCESS / PENDING -> Record recharge & credit 2.50% cashback on SUCCESS
+    const rechargeRecord = await prisma.$transaction(async (tx) => {
+      let closingBalance = debitedWallet.shoppingBalance;
+
+      if (kwikResult.status === 'SUCCESS' && cashback > 0) {
+        const credited = await tx.wallet.update({
+          where: { id: wallet.id },
+          data: { shoppingBalance: { increment: cashback } },
+        });
+        closingBalance = credited.shoppingBalance;
+
+        await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.id,
+            type: serviceType === 'MOBILE_RECHARGE' ? 'MOBILE_RECHARGE_CASHBACK' : 'DTH_RECHARGE_CASHBACK',
+            walletScope: 'SHOPPING',
+            amount: cashback,
+            closingBalance,
+            referenceId: orderId,
+            remarks: `2.50% Cashback on ${operatorName} recharge (${cleanNumber})`,
+          },
+        });
+      }
+
+      return tx.utilityRecharge.create({
+        data: {
+          userId: auth.userId,
+          serviceType,
+          operatorName,
+          targetNumber: cleanNumber,
+          rechargeAmount: amount,
+          cashbackEarned: kwikResult.status === 'SUCCESS' ? cashback : 0,
+          status: kwikResult.status,
+          operatorTxId: kwikResult.operatorTxId || orderId,
+        },
+      });
+    });
+
+    return NextResponse.json({
+      success: true,
+      status: kwikResult.status,
+      orderId,
+      operatorTxId: rechargeRecord.operatorTxId,
+      cashback: rechargeRecord.cashbackEarned,
+      testMode: kwikResult.testMode,
+      message: kwikResult.message,
+    });
+  } catch (error: unknown) {
+    console.error('Recharge API Error:', error);
+    return NextResponse.json(
+      { error: 'रिचार्ज प्रक्रिया में त्रुटि हुई। कृपया पुनः प्रयास करें।' },
+      { status: 500 }
+    );
+  }
 }
