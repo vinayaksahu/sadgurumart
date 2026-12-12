@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import MemberNavbar from '@/components/MemberNavbar';
 import {
@@ -13,9 +13,12 @@ import {
   Check,
   UserCheck,
   UserX,
-  Award,
   Filter,
-  Sparkles
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  X,
+  RotateCcw
 } from 'lucide-react';
 
 interface LevelMember {
@@ -49,6 +52,200 @@ interface Summary {
   maxLevels: number;
 }
 
+type SortKey =
+  | 'level'
+  | 'member'
+  | 'sponsor'
+  | 'status'
+  | 'joiningDate'
+  | 'activationDate';
+type SortDirection = 'asc' | 'desc';
+
+function toLocalDateKey(isoString: string | null): string | null {
+  if (!isoString) return null;
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return null;
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function matchesDateRange(isoString: string | null, from: string, to: string): boolean {
+  if (!from && !to) return true;
+  const dateKey = toLocalDateKey(isoString);
+  if (!dateKey) return false;
+  if (from && dateKey < from) return false;
+  if (to && dateKey > to) return false;
+  return true;
+}
+
+function formatDateKey(dateKey: string): string {
+  if (!dateKey) return '';
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatDateRangeLabel(from: string, to: string): string {
+  if (from && to) {
+    return from === to
+      ? formatDateKey(from)
+      : `${formatDateKey(from)} – ${formatDateKey(to)}`;
+  }
+  if (from) return `From ${formatDateKey(from)}`;
+  if (to) return `Till ${formatDateKey(to)}`;
+  return '';
+}
+
+function SortableHeader({
+  label,
+  columnKey,
+  sortConfig,
+  onSort,
+}: {
+  label: string;
+  columnKey: SortKey;
+  sortConfig: { key: SortKey | null; direction: SortDirection };
+  onSort: (key: SortKey) => void;
+}) {
+  const isActive = sortConfig.key === columnKey;
+  return (
+    <th className="py-3 px-4 whitespace-nowrap">
+      <button
+        type="button"
+        onClick={() => onSort(columnKey)}
+        className={`inline-flex items-center gap-1.5 uppercase tracking-wider font-bold transition-colors cursor-pointer group ${
+          isActive ? 'text-[#144732]' : 'text-slate-500 hover:text-slate-800'
+        }`}
+      >
+        <span>{label}</span>
+        {isActive ? (
+          sortConfig.direction === 'asc' ? (
+            <ArrowUp className="w-3.5 h-3.5 text-[#144732]" />
+          ) : (
+            <ArrowDown className="w-3.5 h-3.5 text-[#144732]" />
+          )
+        ) : (
+          <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-500" />
+        )}
+      </button>
+    </th>
+  );
+}
+
+function TextFilterInput({
+  value,
+  onChange,
+  placeholder,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  ariaLabel: string;
+}) {
+  const isActive = value.trim().length > 0;
+  return (
+    <div className="relative">
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        className={`w-full h-8 pl-2.5 pr-7 text-[11px] rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-[#144732]/20 ${
+          isActive
+            ? 'bg-emerald-50/70 border-[#144732] text-[#0b2b1e] font-semibold'
+            : 'bg-white border-slate-200 text-slate-700 font-medium focus:border-[#144732]'
+        }`}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          title="Clear filter"
+          aria-label={`Clear ${ariaLabel}`}
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 rounded cursor-pointer"
+        >
+          <X className="w-3 h-3" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function DateRangeFilter({
+  fromValue,
+  toValue,
+  onFromChange,
+  onToChange,
+  labelPrefix,
+}: {
+  fromValue: string;
+  toValue: string;
+  onFromChange: (value: string) => void;
+  onToChange: (value: string) => void;
+  labelPrefix: string;
+}) {
+  const hasValue = Boolean(fromValue || toValue);
+  return (
+    <div className="flex flex-col gap-1 min-w-[152px]">
+      <div className="flex items-center gap-1">
+        <span className="text-[9px] font-bold text-slate-400 uppercase w-7 shrink-0">
+          From
+        </span>
+        <input
+          type="date"
+          value={fromValue}
+          max={toValue || undefined}
+          onChange={(e) => onFromChange(e.target.value)}
+          aria-label={`${labelPrefix} from date`}
+          className={`w-full h-6 px-1.5 text-[10px] rounded-md border transition-colors focus:outline-none focus:ring-2 focus:ring-[#144732]/20 ${
+            fromValue
+              ? 'bg-emerald-50/70 border-[#144732] text-[#0b2b1e] font-bold'
+              : 'bg-white border-slate-200 text-slate-500 font-medium focus:border-[#144732]'
+          }`}
+        />
+      </div>
+      <div className="flex items-center gap-1">
+        <span className="text-[9px] font-bold text-slate-400 uppercase w-7 shrink-0">
+          To
+        </span>
+        <input
+          type="date"
+          value={toValue}
+          min={fromValue || undefined}
+          onChange={(e) => onToChange(e.target.value)}
+          aria-label={`${labelPrefix} to date`}
+          className={`w-full h-6 px-1.5 text-[10px] rounded-md border transition-colors focus:outline-none focus:ring-2 focus:ring-[#144732]/20 ${
+            toValue
+              ? 'bg-emerald-50/70 border-[#144732] text-[#0b2b1e] font-bold'
+              : 'bg-white border-slate-200 text-slate-500 font-medium focus:border-[#144732]'
+          }`}
+        />
+      </div>
+      {hasValue && (
+        <button
+          type="button"
+          onClick={() => {
+            onFromChange('');
+            onToChange('');
+          }}
+          className="self-end inline-flex items-center gap-0.5 text-[9px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
+        >
+          <X className="w-2.5 h-2.5" />
+          Clear
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function LevelWiseTeamPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -65,6 +262,18 @@ export default function LevelWiseTeamPage() {
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Per-column filters & sorting
+  const [memberFilter, setMemberFilter] = useState('');
+  const [sponsorFilter, setSponsorFilter] = useState('');
+  const [joiningFrom, setJoiningFrom] = useState('');
+  const [joiningTo, setJoiningTo] = useState('');
+  const [activationFrom, setActivationFrom] = useState('');
+  const [activationTo, setActivationTo] = useState('');
+  const [sortConfig, setSortConfig] = useState<{
+    key: SortKey | null;
+    direction: SortDirection;
+  }>({ key: null, direction: 'asc' });
 
   const fetchLevelTeam = async () => {
     setLoading(true);
@@ -96,23 +305,210 @@ export default function LevelWiseTeamPage() {
     fetchLevelTeam();
   }, []);
 
-  const filteredMembers = members.filter((member) => {
-    const matchesLevel =
-      selectedLevel === 'all' || member.level === parseInt(selectedLevel, 10);
+  const handleSort = (key: SortKey) => {
+    setSortConfig((prev) => {
+      if (prev.key !== key) return { key, direction: 'asc' };
+      if (prev.direction === 'asc') return { key, direction: 'desc' };
+      return { key: null, direction: 'asc' };
+    });
+  };
 
-    const matchesStatus =
-      statusFilter === 'ALL' ||
-      (statusFilter === 'ACTIVE' && member.isActive) ||
-      (statusFilter === 'INACTIVE' && !member.isActive);
+  const resetAllFilters = () => {
+    setSelectedLevel('all');
+    setStatusFilter('ALL');
+    setSearchTerm('');
+    setMemberFilter('');
+    setSponsorFilter('');
+    setJoiningFrom('');
+    setJoiningTo('');
+    setActivationFrom('');
+    setActivationTo('');
+    setSortConfig({ key: null, direction: 'asc' });
+  };
 
-    const matchesSearch =
-      member.userCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      member.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      member.sponsorCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      member.sponsorName.toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredMembers = useMemo(() => {
+    const globalQuery = searchTerm.trim().toLowerCase();
+    const memberQuery = memberFilter.trim().toLowerCase();
+    const sponsorQuery = sponsorFilter.trim().toLowerCase();
 
-    return matchesLevel && matchesStatus && matchesSearch;
-  });
+    return members.filter((member) => {
+      const userCode = (member.userCode || '').toLowerCase();
+      const name = (member.name || '').toLowerCase();
+      const sponsorCode = (member.sponsorCode || '').toLowerCase();
+      const sponsorName = (member.sponsorName || '').toLowerCase();
+
+      const matchesLevel =
+        selectedLevel === 'all' || member.level === parseInt(selectedLevel, 10);
+
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'ACTIVE' && member.isActive) ||
+        (statusFilter === 'INACTIVE' && !member.isActive);
+
+      const matchesSearch =
+        !globalQuery ||
+        userCode.includes(globalQuery) ||
+        name.includes(globalQuery) ||
+        sponsorCode.includes(globalQuery) ||
+        sponsorName.includes(globalQuery);
+
+      const matchesMember =
+        !memberQuery || userCode.includes(memberQuery) || name.includes(memberQuery);
+
+      const matchesSponsor =
+        !sponsorQuery ||
+        sponsorCode.includes(sponsorQuery) ||
+        sponsorName.includes(sponsorQuery);
+
+      const matchesJoining = matchesDateRange(member.createdAt, joiningFrom, joiningTo);
+      const matchesActivation = matchesDateRange(
+        member.activatedAt,
+        activationFrom,
+        activationTo
+      );
+
+      return (
+        matchesLevel &&
+        matchesStatus &&
+        matchesSearch &&
+        matchesMember &&
+        matchesSponsor &&
+        matchesJoining &&
+        matchesActivation
+      );
+    });
+  }, [
+    members,
+    selectedLevel,
+    statusFilter,
+    searchTerm,
+    memberFilter,
+    sponsorFilter,
+    joiningFrom,
+    joiningTo,
+    activationFrom,
+    activationTo,
+  ]);
+
+  const sortedMembers = useMemo(() => {
+    if (!sortConfig.key) return filteredMembers;
+    const dir = sortConfig.direction === 'asc' ? 1 : -1;
+    const list = [...filteredMembers];
+
+    list.sort((a, b) => {
+      switch (sortConfig.key) {
+        case 'level':
+          return dir * (a.level - b.level);
+        case 'member':
+          return (
+            dir *
+            ((a.name || '').localeCompare(b.name || '', undefined, {
+              sensitivity: 'base',
+            }) || (a.userCode || '').localeCompare(b.userCode || ''))
+          );
+        case 'sponsor':
+          return (
+            dir *
+            ((a.sponsorCode || '').localeCompare(b.sponsorCode || '', undefined, {
+              sensitivity: 'base',
+            }) ||
+              (a.sponsorName || '').localeCompare(b.sponsorName || '', undefined, {
+                sensitivity: 'base',
+              }))
+          );
+        case 'status':
+          return dir * (a.isActive === b.isActive ? 0 : a.isActive ? -1 : 1);
+        case 'joiningDate':
+          return (
+            dir * (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+          );
+        case 'activationDate': {
+          const aTime = a.activatedAt ? new Date(a.activatedAt).getTime() : null;
+          const bTime = b.activatedAt ? new Date(b.activatedAt).getTime() : null;
+          if (aTime === null && bTime === null) return 0;
+          if (aTime === null) return 1;
+          if (bTime === null) return -1;
+          return dir * (aTime - bTime);
+        }
+        default:
+          return 0;
+      }
+    });
+
+    return list;
+  }, [filteredMembers, sortConfig]);
+
+  const activeFilterChips = useMemo(() => {
+    const chips: Array<{ key: string; label: string; onClear: () => void }> = [];
+    if (selectedLevel !== 'all') {
+      chips.push({
+        key: 'level',
+        label: `Level: ${selectedLevel}`,
+        onClear: () => setSelectedLevel('all'),
+      });
+    }
+    if (memberFilter.trim()) {
+      chips.push({
+        key: 'member',
+        label: `Member: ${memberFilter.trim()}`,
+        onClear: () => setMemberFilter(''),
+      });
+    }
+    if (sponsorFilter.trim()) {
+      chips.push({
+        key: 'sponsor',
+        label: `Sponsor: ${sponsorFilter.trim()}`,
+        onClear: () => setSponsorFilter(''),
+      });
+    }
+    if (statusFilter !== 'ALL') {
+      chips.push({
+        key: 'status',
+        label: `Status: ${statusFilter === 'ACTIVE' ? 'Active' : 'Inactive'}`,
+        onClear: () => setStatusFilter('ALL'),
+      });
+    }
+    if (joiningFrom || joiningTo) {
+      chips.push({
+        key: 'joining',
+        label: `Joining: ${formatDateRangeLabel(joiningFrom, joiningTo)}`,
+        onClear: () => {
+          setJoiningFrom('');
+          setJoiningTo('');
+        },
+      });
+    }
+    if (activationFrom || activationTo) {
+      chips.push({
+        key: 'activation',
+        label: `Activation: ${formatDateRangeLabel(activationFrom, activationTo)}`,
+        onClear: () => {
+          setActivationFrom('');
+          setActivationTo('');
+        },
+      });
+    }
+    if (searchTerm.trim()) {
+      chips.push({
+        key: 'search',
+        label: `Search: ${searchTerm.trim()}`,
+        onClear: () => setSearchTerm(''),
+      });
+    }
+    return chips;
+  }, [
+    selectedLevel,
+    memberFilter,
+    sponsorFilter,
+    statusFilter,
+    joiningFrom,
+    joiningTo,
+    activationFrom,
+    activationTo,
+    searchTerm,
+  ]);
+
+  const hasActiveFilters = activeFilterChips.length > 0;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -296,8 +692,19 @@ export default function LevelWiseTeamPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by ID, Name, Sponsor ID..."
-              className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#144732]/20 focus:border-[#144732] font-medium"
+              className="w-full pl-10 pr-9 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#144732]/20 focus:border-[#144732] font-medium"
             />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                title="Clear search"
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           {/* Status Filter */}
@@ -353,115 +760,293 @@ export default function LevelWiseTeamPage() {
                 Retry
               </button>
             </div>
-          ) : filteredMembers.length === 0 ? (
+          ) : members.length === 0 ? (
             <div className="p-12 text-center">
               <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
                 <Layers className="w-8 h-8" />
               </div>
               <h3 className="text-base font-black text-slate-800">
-                {members.length === 0
-                  ? 'No Level Team Members Yet (इस लेवल पर कोई सदस्य नहीं है)'
-                  : 'No Matching Members Found'}
+                No Level Team Members Yet (इस लेवल पर कोई सदस्य नहीं है)
               </h3>
               <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                {members.length === 0
-                  ? 'जैसे-जैसे आपकी टीम के सदस्य नए लोगों को जोड़ेंगे, वे यहाँ विभिन्न लेवल्स में दिखाई देंगे।'
-                  : 'फ़िल्टर अथवा सर्च क्वेरी बदलकर पुनः प्रयास करें।'}
+                जैसे-जैसे आपकी टीम के सदस्य नए लोगों को जोड़ेंगे, वे यहाँ विभिन्न लेवल्स में दिखाई देंगे।
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200/80 text-slate-500 font-bold uppercase tracking-wider">
-                  <tr>
-                    <th className="py-3 px-4">#</th>
-                    <th className="py-3 px-4">Level</th>
-                    <th className="py-3 px-4">Member ID & Name</th>
-                    <th className="py-3 px-4">Sponsor ID</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Joining Date</th>
-                    <th className="py-3 px-4">Activation Date</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredMembers.map((member, idx) => (
-                    <tr key={member.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-400">
-                        {idx + 1}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#144732]/10 text-[#144732] border border-[#144732]/20">
-                          Level {member.level}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2.5">
-                          <div
-                            className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs shrink-0 ${
-                              member.isActive
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-rose-100 text-rose-800'
-                            }`}
+            <>
+              {/* Active Filters & Result Count Bar */}
+              <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-bold text-slate-600">
+                    Showing <span className="text-[#144732] font-black">{sortedMembers.length}</span> of{' '}
+                    <span className="text-slate-900 font-black">{members.length}</span> members
+                  </span>
+                  {activeFilterChips.map((chip) => (
+                    <span
+                      key={chip.key}
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#144732] border border-[#144732]/20 text-[11px] font-bold"
+                    >
+                      <span>{chip.label}</span>
+                      <button
+                        type="button"
+                        onClick={chip.onClear}
+                        aria-label={`Remove ${chip.label}`}
+                        className="hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                {(hasActiveFilters || sortConfig.key !== null) && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Clear All Filters</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200/80 text-slate-500 font-bold uppercase tracking-wider">
+                    <tr>
+                      <th className="py-3 px-4">#</th>
+                      <SortableHeader
+                        label="Level"
+                        columnKey="level"
+                        sortConfig={sortConfig}
+                        onSort={handleSort}
+                      />
+                      <SortableHeader
+                        label="Member ID & Name"
+                        columnKey="member"
+                        sortConfig={sortConfig}
+                        onSort={handleSort}
+                      />
+                      <SortableHeader
+                        label="Sponsor ID"
+                        columnKey="sponsor"
+                        sortConfig={sortConfig}
+                        onSort={handleSort}
+                      />
+                      <SortableHeader
+                        label="Status"
+                        columnKey="status"
+                        sortConfig={sortConfig}
+                        onSort={handleSort}
+                      />
+                      <SortableHeader
+                        label="Joining Date"
+                        columnKey="joiningDate"
+                        sortConfig={sortConfig}
+                        onSort={handleSort}
+                      />
+                      <SortableHeader
+                        label="Activation Date"
+                        columnKey="activationDate"
+                        sortConfig={sortConfig}
+                        onSort={handleSort}
+                      />
+                    </tr>
+                    <tr className="bg-slate-100/70 border-t border-slate-200/80 normal-case tracking-normal">
+                      <th className="py-2 px-4 align-middle">
+                        {hasActiveFilters || sortConfig.key !== null ? (
+                          <button
+                            type="button"
+                            onClick={resetAllFilters}
+                            title="Reset all column filters"
+                            aria-label="Reset all column filters"
+                            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer"
                           >
-                            {member.name ? member.name.charAt(0).toUpperCase() : 'M'}
-                          </div>
-                          <div>
-                            <div className="font-black text-slate-900 text-sm">
-                              {member.name}
-                            </div>
-                            <div className="font-mono text-[11px] font-bold text-[#144732]">
-                              {member.userCode}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-mono font-bold text-slate-700">
-                          {member.sponsorCode}
-                        </div>
-                        <div className="text-[11px] text-slate-500 truncate max-w-[120px]">
-                          {member.sponsorName}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                            member.isActive
-                              ? 'bg-emerald-500 text-white shadow-xs'
-                              : 'bg-rose-500 text-white shadow-xs'
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        ) : (
+                          <Filter className="w-3.5 h-3.5 text-slate-400" />
+                        )}
+                      </th>
+                      <th className="py-2 px-4 align-middle">
+                        <select
+                          value={selectedLevel}
+                          onChange={(e) => setSelectedLevel(e.target.value)}
+                          aria-label="Filter by Level"
+                          className={`w-full min-w-[96px] h-8 px-2 text-[11px] rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-[#144732]/20 cursor-pointer ${
+                            selectedLevel !== 'all'
+                              ? 'bg-emerald-50/70 border-[#144732] text-[#0b2b1e] font-bold'
+                              : 'bg-white border-slate-200 text-slate-700 font-semibold focus:border-[#144732]'
                           }`}
                         >
-                          {member.isActive ? (
-                            <>
-                              <Check className="w-3 h-3" />
-                              Active
-                            </>
-                          ) : (
-                            'Inactive'
-                          )}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-600 font-medium">
-                        {new Date(member.createdAt).toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-600 font-medium">
-                        {member.activatedAt
-                          ? new Date(member.activatedAt).toLocaleDateString('en-IN', {
+                          <option value="all">All Levels</option>
+                          {levelStats.map((st) => (
+                            <option key={st.level} value={st.level.toString()}>
+                              Level {st.level} ({st.total})
+                            </option>
+                          ))}
+                        </select>
+                      </th>
+                      <th className="py-2 px-4 align-middle min-w-[180px]">
+                        <TextFilterInput
+                          value={memberFilter}
+                          onChange={setMemberFilter}
+                          placeholder="Filter ID / Name..."
+                          ariaLabel="Filter by Member ID or Name"
+                        />
+                      </th>
+                      <th className="py-2 px-4 align-middle min-w-[175px]">
+                        <TextFilterInput
+                          value={sponsorFilter}
+                          onChange={setSponsorFilter}
+                          placeholder="Filter Sponsor ID / Name..."
+                          ariaLabel="Filter by Sponsor ID or Name"
+                        />
+                      </th>
+                      <th className="py-2 px-4 align-middle">
+                        <select
+                          value={statusFilter}
+                          onChange={(e) =>
+                            setStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE')
+                          }
+                          aria-label="Filter by Status"
+                          className={`w-full min-w-[92px] h-8 px-2 text-[11px] rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-[#144732]/20 cursor-pointer ${
+                            statusFilter === 'ACTIVE'
+                              ? 'bg-emerald-50 border-emerald-600 text-emerald-800 font-bold'
+                              : statusFilter === 'INACTIVE'
+                              ? 'bg-rose-50 border-rose-500 text-rose-800 font-bold'
+                              : 'bg-white border-slate-200 text-slate-700 font-semibold focus:border-[#144732]'
+                          }`}
+                        >
+                          <option value="ALL">All Status</option>
+                          <option value="ACTIVE">Active</option>
+                          <option value="INACTIVE">Inactive</option>
+                        </select>
+                      </th>
+                      <th className="py-2 px-4 align-middle">
+                        <DateRangeFilter
+                          fromValue={joiningFrom}
+                          toValue={joiningTo}
+                          onFromChange={setJoiningFrom}
+                          onToChange={setJoiningTo}
+                          labelPrefix="Joining Date"
+                        />
+                      </th>
+                      <th className="py-2 px-4 align-middle">
+                        <DateRangeFilter
+                          fromValue={activationFrom}
+                          toValue={activationTo}
+                          onFromChange={setActivationFrom}
+                          onToChange={setActivationTo}
+                          labelPrefix="Activation Date"
+                        />
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {sortedMembers.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="p-12 text-center">
+                          <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
+                            <Filter className="w-7 h-7" />
+                          </div>
+                          <h3 className="text-base font-black text-slate-800">
+                            No Matching Members Found
+                          </h3>
+                          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                            फ़िल्टर अथवा सर्च क्वेरी बदलकर पुनः प्रयास करें।
+                          </p>
+                          <button
+                            type="button"
+                            onClick={resetAllFilters}
+                            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#144732] hover:bg-[#0b2b1e] text-white text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Clear All Filters</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ) : (
+                      sortedMembers.map((member, idx) => (
+                        <tr key={member.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="py-3.5 px-4 font-mono font-bold text-slate-400 whitespace-nowrap">
+                            {idx + 1}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#144732]/10 text-[#144732] border border-[#144732]/20">
+                              Level {member.level}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-2.5">
+                              <div
+                                className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs shrink-0 ${
+                                  member.isActive
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-rose-100 text-rose-800'
+                                }`}
+                              >
+                                {member.name ? member.name.charAt(0).toUpperCase() : 'M'}
+                              </div>
+                              <div>
+                                <div className="font-black text-slate-900 text-sm">
+                                  {member.name}
+                                </div>
+                                <div className="font-mono text-[11px] font-bold text-[#144732]">
+                                  {member.userCode}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="font-mono font-bold text-slate-700">
+                              {member.sponsorCode}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate max-w-[140px]">
+                              {member.sponsorName}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                                member.isActive
+                                  ? 'bg-emerald-500 text-white shadow-xs'
+                                  : 'bg-rose-500 text-white shadow-xs'
+                              }`}
+                            >
+                              {member.isActive ? (
+                                <>
+                                  <Check className="w-3 h-3" />
+                                  Active
+                                </>
+                              ) : (
+                                'Inactive'
+                              )}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-slate-600 font-medium whitespace-nowrap">
+                            {new Date(member.createdAt).toLocaleDateString('en-IN', {
                               day: '2-digit',
                               month: 'short',
                               year: 'numeric',
-                            })
-                          : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                            })}
+                          </td>
+                          <td className="py-3.5 px-4 text-slate-600 font-medium whitespace-nowrap">
+                            {member.activatedAt
+                              ? new Date(member.activatedAt).toLocaleDateString('en-IN', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })
+                              : '—'}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </main>
