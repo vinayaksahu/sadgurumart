@@ -40,6 +40,72 @@ export function invalidateUserTeamCountsCache(userId?: string) {
 }
 
 /**
+ * Queries cumulative Left and Right binary subtree PV & BV directly from paid orders.
+ * Excludes cancelled orders from repurchase BV calculations.
+ */
+export async function queryBinaryLegVolumes(
+  userId: string,
+  db: Pick<typeof prisma, '$queryRaw'> = prisma
+): Promise<{
+  leftBV: number;
+  rightBV: number;
+  leftPV: number;
+  rightPV: number;
+}> {
+  const results = await db.$queryRaw<Array<{
+    leftBV: number;
+    rightBV: number;
+    leftPV: number;
+    rightPV: number;
+  }>>`
+    WITH RECURSIVE
+    left_binary AS (
+      SELECT id, "userCode" FROM "users" WHERE "placementParentId" = ${userId} AND "placementPosition"::text = 'LEFT'
+      UNION ALL
+      SELECT u.id, u."userCode" FROM "users" u JOIN left_binary lb ON u."placementParentId" = lb.id
+    ),
+    right_binary AS (
+      SELECT id, "userCode" FROM "users" WHERE "placementParentId" = ${userId} AND "placementPosition"::text = 'RIGHT'
+      UNION ALL
+      SELECT u.id, u."userCode" FROM "users" u JOIN right_binary rb ON u."placementParentId" = rb.id
+    )
+    SELECT
+      COALESCE((
+        SELECT SUM("totalBV") FROM "orders"
+        WHERE ("userId" IN (SELECT id FROM left_binary) OR "targetUserCode" IN (SELECT "userCode" FROM left_binary))
+          AND "paymentStatus" = 'PAID'
+          AND "orderStatus"::text != 'CANCELLED'
+          AND "isActivation" = false
+      ), 0)::float AS "leftBV",
+      COALESCE((
+        SELECT SUM("totalBV") FROM "orders"
+        WHERE ("userId" IN (SELECT id FROM right_binary) OR "targetUserCode" IN (SELECT "userCode" FROM right_binary))
+          AND "paymentStatus" = 'PAID'
+          AND "orderStatus"::text != 'CANCELLED'
+          AND "isActivation" = false
+      ), 0)::float AS "rightBV",
+      COALESCE((
+        SELECT SUM("totalPV") FROM "orders"
+        WHERE ("userId" IN (SELECT id FROM left_binary) OR "targetUserCode" IN (SELECT "userCode" FROM left_binary))
+          AND "paymentStatus" = 'PAID'
+      ), 0)::float AS "leftPV",
+      COALESCE((
+        SELECT SUM("totalPV") FROM "orders"
+        WHERE ("userId" IN (SELECT id FROM right_binary) OR "targetUserCode" IN (SELECT "userCode" FROM right_binary))
+          AND "paymentStatus" = 'PAID'
+      ), 0)::float AS "rightPV";
+  `;
+
+  const row = results?.[0];
+  return {
+    leftBV: Number(row?.leftBV || 0),
+    rightBV: Number(row?.rightBV || 0),
+    leftPV: Number(row?.leftPV || 0),
+    rightPV: Number(row?.rightPV || 0),
+  };
+}
+
+/**
  * Accurately calculates Left and Right business volumes (PV and BV) for any distributor.
  * Returns both Cumulative Total Volume and Current Active Carry Forward volume.
  */
@@ -67,74 +133,30 @@ export async function getUserTeamVolumes(userId: string): Promise<UserTeamVolume
   const totalMatchedPV = user?.totalMatchingPaidPV || 0;
 
   try {
-    const results = await prisma.$queryRaw<Array<{
-      leftBV: number;
-      rightBV: number;
-      leftPV: number;
-      rightPV: number;
-    }>>`
-      WITH RECURSIVE
-      left_binary AS (
-        SELECT id, "userCode" FROM "users" WHERE "placementParentId" = ${userId} AND "placementPosition"::text = 'LEFT'
-        UNION ALL
-        SELECT u.id, u."userCode" FROM "users" u JOIN left_binary lb ON u."placementParentId" = lb.id
-      ),
-      right_binary AS (
-        SELECT id, "userCode" FROM "users" WHERE "placementParentId" = ${userId} AND "placementPosition"::text = 'RIGHT'
-        UNION ALL
-        SELECT u.id, u."userCode" FROM "users" u JOIN right_binary rb ON u."placementParentId" = rb.id
-      )
-      SELECT
-        COALESCE((
-          SELECT SUM("totalBV") FROM "orders"
-          WHERE ("userId" IN (SELECT id FROM left_binary) OR "targetUserCode" IN (SELECT "userCode" FROM left_binary))
-            AND "paymentStatus" = 'PAID'
-            AND "isActivation" = false
-        ), 0)::float AS "leftBV",
-        COALESCE((
-          SELECT SUM("totalBV") FROM "orders"
-          WHERE ("userId" IN (SELECT id FROM right_binary) OR "targetUserCode" IN (SELECT "userCode" FROM right_binary))
-            AND "paymentStatus" = 'PAID'
-            AND "isActivation" = false
-        ), 0)::float AS "rightBV",
-        COALESCE((
-          SELECT SUM("totalPV") FROM "orders"
-          WHERE ("userId" IN (SELECT id FROM left_binary) OR "targetUserCode" IN (SELECT "userCode" FROM left_binary))
-            AND "paymentStatus" = 'PAID'
-        ), 0)::float AS "leftPV",
-        COALESCE((
-          SELECT SUM("totalPV") FROM "orders"
-          WHERE ("userId" IN (SELECT id FROM right_binary) OR "targetUserCode" IN (SELECT "userCode" FROM right_binary))
-            AND "paymentStatus" = 'PAID'
-        ), 0)::float AS "rightPV";
-    `;
+    const row = await queryBinaryLegVolumes(userId, prisma);
+    const queryLeftPV = row.leftPV;
+    const queryRightPV = row.rightPV;
+    const leftBV = row.leftBV;
+    const rightBV = row.rightBV;
 
-    if (results && results.length > 0) {
-      const row = results[0];
-      const queryLeftPV = Number(row.leftPV || 0);
-      const queryRightPV = Number(row.rightPV || 0);
-      const leftBV = Number(row.leftBV || 0);
-      const rightBV = Number(row.rightBV || 0);
+    const totalLeftPV = Math.max(queryLeftPV, leftCarryPV + totalMatchedPV);
+    const totalRightPV = Math.max(queryRightPV, rightCarryPV + totalMatchedPV);
 
-      const totalLeftPV = Math.max(queryLeftPV, leftCarryPV + totalMatchedPV);
-      const totalRightPV = Math.max(queryRightPV, rightCarryPV + totalMatchedPV);
+    const volumes: UserTeamVolumes = {
+      leftPV: queryLeftPV,
+      rightPV: queryRightPV,
+      leftBV,
+      rightBV,
+      leftCarryPV,
+      rightCarryPV,
+      totalMatchedPV,
+      totalLeftPV,
+      totalRightPV,
+      totalTeamBV: leftBV + rightBV,
+    };
 
-      const volumes: UserTeamVolumes = {
-        leftPV: queryLeftPV,
-        rightPV: queryRightPV,
-        leftBV,
-        rightBV,
-        leftCarryPV,
-        rightCarryPV,
-        totalMatchedPV,
-        totalLeftPV,
-        totalRightPV,
-        totalTeamBV: leftBV + rightBV,
-      };
-
-      teamVolumesCache.set(userId, { volumes, expiresAt: now + CACHE_TTL_MS });
-      return volumes;
-    }
+    teamVolumesCache.set(userId, { volumes, expiresAt: now + CACHE_TTL_MS });
+    return volumes;
   } catch (err) {
     console.warn('Fast recursive team volume query failed, using stored volume fallback:', err);
   }

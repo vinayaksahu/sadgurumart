@@ -9,6 +9,7 @@ export interface IncomeCreditParams {
   remarks: string;
   referenceId?: string;
   tx?: any;
+  skipAutoPoolPlacement?: boolean;
 }
 
 export interface IncomeCreditResult {
@@ -16,6 +17,7 @@ export interface IncomeCreditResult {
   netCredited: number;
   autoPoolDeduction: number;
   enteredAutoPool: boolean;
+  shouldPlaceAutoPool?: boolean;
 }
 
 /**
@@ -37,6 +39,7 @@ export async function creditIncomeWithAutoPoolCheck({
   remarks,
   referenceId,
   tx,
+  skipAutoPoolPlacement = false,
 }: IncomeCreditParams): Promise<IncomeCreditResult> {
   const db = tx || prisma;
 
@@ -142,14 +145,20 @@ export async function creditIncomeWithAutoPoolCheck({
 
   // 5. If ₹100 target reached, place user in AutoPool Level 1 (if not already placed)
   let entered = false;
+  let shouldPlaceAutoPool = false;
   if (isCompleted) {
     try {
       const alreadyInPool = await db.autoPoolEntry.findFirst({
         where: { userId: user.id },
       });
       if (!alreadyInPool) {
-        await placeInAutoPool(user.id, 1);
-        entered = true;
+        if (skipAutoPoolPlacement) {
+          // Caller runs placeInAutoPool after its outer transaction commits to avoid cross-session lock waits.
+          shouldPlaceAutoPool = true;
+        } else {
+          await placeInAutoPool(user.id, 1);
+          entered = true;
+        }
       }
     } catch (poolErr) {
       console.error('AutoPool placement error after 1st income deduction:', poolErr);
@@ -161,5 +170,6 @@ export async function creditIncomeWithAutoPoolCheck({
     netCredited: netPayable,
     autoPoolDeduction: deduction,
     enteredAutoPool: entered,
+    shouldPlaceAutoPool,
   };
 }

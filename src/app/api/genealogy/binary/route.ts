@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyUserToken, verifyAdminToken, verifySuperToken } from '@/lib/auth/jwt';
-import { getUserTeamVolumes } from '@/lib/mlm/teamUtils';
+import { getUserTeamCounts, getUserTeamVolumes } from '@/lib/mlm/teamUtils';
 
 export async function GET(req: NextRequest) {
   try {
@@ -31,35 +31,100 @@ export async function GET(req: NextRequest) {
 
     // Default to authenticated user's own root if not searching
     const adminViewCookie = req.cookies.get('sgm_admin_view_user')?.value;
+    const userInclude = {
+      wallet: true,
+      sponsor: { select: { userCode: true, name: true } },
+      placementParent: { select: { userCode: true, name: true } },
+    };
+
     let rootUser;
     if (targetCode) {
       rootUser = await prisma.user.findUnique({
         where: { userCode: targetCode.trim().toUpperCase() },
-        include: { wallet: true },
+        include: userInclude,
       });
     } else if (authenticatedUserId) {
       rootUser = await prisma.user.findUnique({
         where: { id: authenticatedUserId },
-        include: { wallet: true },
+        include: userInclude,
       });
     } else if (adminViewCookie && isStaffOrSuper) {
       rootUser = await prisma.user.findFirst({
         where: {
           OR: [{ id: adminViewCookie }, { userCode: adminViewCookie.toUpperCase() }],
         },
-        include: { wallet: true },
+        include: userInclude,
       });
     } else {
       rootUser = await prisma.user.findFirst({
         where: {
           OR: [{ userCode: 'SGM010001' }, { userCode: 'SGM10001' }],
         },
-        include: { wallet: true },
+        include: userInclude,
       });
     }
 
     if (!rootUser) {
       return NextResponse.json({ error: 'Distributor not found' }, { status: 404 });
+    }
+
+    const childSelect = {
+      id: true,
+      userCode: true,
+      name: true,
+      rank: true,
+      isActive: true,
+      activatedAt: true,
+      leftVolumePV: true,
+      rightVolumePV: true,
+      leftCarryForwardPV: true,
+      rightCarryForwardPV: true,
+      totalMatchingPaidPV: true,
+      directBusinessPV: true,
+      rewardPointsRP: true,
+      placementPosition: true,
+      placementParentId: true,
+      createdAt: true,
+      sponsor: { select: { userCode: true, name: true } },
+      placementParent: { select: { userCode: true, name: true } },
+    };
+
+    function serializeNode(node: any, volumes: any, counts: any, children: any) {
+      return {
+        id: node.id,
+        userCode: node.userCode,
+        name: node.name,
+        rank: node.rank,
+        isActive: node.isActive,
+        activatedAt: node.activatedAt,
+        createdAt: node.createdAt,
+        placementPosition: node.placementPosition,
+        placementParentId: node.placementParentId,
+        placementParentCode: node.placementParent?.userCode || null,
+        placementParentName: node.placementParent?.name || null,
+        sponsorCode: node.sponsor?.userCode || null,
+        sponsorName: node.sponsor?.name || null,
+        leftVolumePV: node.leftVolumePV,
+        rightVolumePV: node.rightVolumePV,
+        leftCarryForwardPV: node.leftCarryForwardPV,
+        rightCarryForwardPV: node.rightCarryForwardPV,
+        totalMatchingPaidPV: volumes.totalMatchedPV,
+        directBusinessPV: node.directBusinessPV || 0,
+        rewardPointsRP: node.rewardPointsRP || 0,
+        carryLeftPV: volumes.leftCarryPV,
+        carryRightPV: volumes.rightCarryPV,
+        matchedPV: volumes.totalMatchedPV,
+        totalLeftPV: volumes.totalLeftPV,
+        totalRightPV: volumes.totalRightPV,
+        leftBV: volumes.leftBV,
+        rightBV: volumes.rightBV,
+        totalTeamBV: volumes.totalTeamBV,
+        leftTeamCount: counts.leftTeamCount,
+        rightTeamCount: counts.rightTeamCount,
+        directTeamCount: counts.directTeamCount,
+        activeDirectCount: counts.activeDirectCount,
+        children,
+      };
     }
 
     // Recursive helper to build 3 levels of binary tree
@@ -69,86 +134,39 @@ export async function GET(req: NextRequest) {
       const [leftChild, rightChild] = await Promise.all([
         prisma.user.findFirst({
           where: { placementParentId: parentId, placementPosition: 'LEFT' },
-          select: {
-            id: true,
-            userCode: true,
-            name: true,
-            rank: true,
-            isActive: true,
-            leftVolumePV: true,
-            rightVolumePV: true,
-            leftCarryForwardPV: true,
-            rightCarryForwardPV: true,
-            totalMatchingPaidPV: true,
-            placementPosition: true,
-            createdAt: true,
-          },
+          select: childSelect,
         }),
         prisma.user.findFirst({
           where: { placementParentId: parentId, placementPosition: 'RIGHT' },
-          select: {
-            id: true,
-            userCode: true,
-            name: true,
-            rank: true,
-            isActive: true,
-            leftVolumePV: true,
-            rightVolumePV: true,
-            leftCarryForwardPV: true,
-            rightCarryForwardPV: true,
-            totalMatchingPaidPV: true,
-            placementPosition: true,
-            createdAt: true,
-          },
+          select: childSelect,
         }),
       ]);
 
       const formatNode = async (node: any) => {
         if (!node) return null;
-        const carryLeft = (node.leftVolumePV || 0) + (node.leftCarryForwardPV || 0);
-        const carryRight = (node.rightVolumePV || 0) + (node.rightCarryForwardPV || 0);
-        const matched = node.totalMatchingPaidPV || 0;
-        return {
-          ...node,
-          carryLeftPV: carryLeft,
-          carryRightPV: carryRight,
-          matchedPV: matched,
-          totalLeftPV: carryLeft + matched,
-          totalRightPV: carryRight + matched,
-          children: depth < 3 ? await buildSubTree(node.id, depth + 1) : null,
-        };
+        const [volumes, counts, children] = await Promise.all([
+          getUserTeamVolumes(node.id),
+          getUserTeamCounts(node.id),
+          depth < 3 ? buildSubTree(node.id, depth + 1) : Promise.resolve(null),
+        ]);
+        return serializeNode(node, volumes, counts, children);
       };
 
-      return {
-        left: await formatNode(leftChild),
-        right: await formatNode(rightChild),
-      };
+      const [left, right] = await Promise.all([
+        formatNode(leftChild),
+        formatNode(rightChild),
+      ]);
+
+      return { left, right };
     }
 
-    const rootVolumes = await getUserTeamVolumes(rootUser.id);
+    const [rootVolumes, rootCounts, children] = await Promise.all([
+      getUserTeamVolumes(rootUser.id),
+      getUserTeamCounts(rootUser.id),
+      buildSubTree(rootUser.id, 1),
+    ]);
 
-    const tree = {
-      id: rootUser.id,
-      userCode: rootUser.userCode,
-      name: rootUser.name,
-      rank: rootUser.rank,
-      isActive: rootUser.isActive,
-      leftVolumePV: rootUser.leftVolumePV,
-      rightVolumePV: rootUser.rightVolumePV,
-      leftCarryForwardPV: rootUser.leftCarryForwardPV,
-      rightCarryForwardPV: rootUser.rightCarryForwardPV,
-      totalMatchingPaidPV: rootVolumes.totalMatchedPV,
-      carryLeftPV: rootVolumes.leftCarryPV,
-      carryRightPV: rootVolumes.rightCarryPV,
-      matchedPV: rootVolumes.totalMatchedPV,
-      totalLeftPV: rootVolumes.totalLeftPV,
-      totalRightPV: rootVolumes.totalRightPV,
-      leftBV: rootVolumes.leftBV,
-      rightBV: rootVolumes.rightBV,
-      placementParentId: rootUser.placementParentId,
-      createdAt: rootUser.createdAt,
-      children: await buildSubTree(rootUser.id, 1),
-    };
+    const tree = serializeNode(rootUser, rootVolumes, rootCounts, children);
 
     return NextResponse.json({
       success: true,

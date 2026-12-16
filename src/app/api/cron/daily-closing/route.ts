@@ -1,19 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { calculateUserBinaryMatching } from '@/lib/mlm/binaryEngine';
+import { calculateUserRepurchaseMatching } from '@/lib/mlm/repurchaseEngine';
 import { creditSponsorMatchingRoyalty } from '@/lib/mlm/royaltyEngine';
 import { syncAllUsersRanks } from '@/lib/mlm/rankEngine';
+import { invalidateUserTeamCountsCache } from '@/lib/mlm/teamUtils';
 import { verifyAdminToken, verifySuperToken } from '@/lib/auth/jwt';
 
 async function processDailyClosing(req: NextRequest) {
-  // Security check: authorized via CRON_SECRET header/query OR Admin/Superadmin cookie
+  // Security check: authorized via Authorization Bearer / x-cron-secret / query OR Admin/Superadmin cookie
   const { searchParams } = new URL(req.url);
+  const authHeader = req.headers.get('authorization');
+  const cronSecretBearer =
+    authHeader && authHeader.startsWith('Bearer ')
+      ? authHeader.slice('Bearer '.length).trim()
+      : null;
   const cronSecretHeader = req.headers.get('x-cron-secret');
   const cronSecretQuery = searchParams.get('secret');
   const configuredSecret = process.env.CRON_SECRET || 'sgm_daily_cron_secret_2026';
 
-  const isSecretMatch = (cronSecretHeader && cronSecretHeader === configuredSecret) ||
-                        (cronSecretQuery && cronSecretQuery === configuredSecret);
+  const isSecretMatch =
+    (cronSecretBearer && cronSecretBearer === configuredSecret) ||
+    (cronSecretHeader && cronSecretHeader === configuredSecret) ||
+    (cronSecretQuery && cronSecretQuery === configuredSecret);
 
   const adminCookie = req.cookies.get('sgm_admin_token')?.value;
   const superCookie = req.cookies.get('sgm_super_token')?.value;
@@ -41,6 +50,8 @@ async function processDailyClosing(req: NextRequest) {
   let totalMatchedPV = 0;
   let totalMatchingPaid = 0;
   let totalRoyaltyPaid = 0;
+  let totalMatchedBV = 0;
+  let totalRepurchasePaid = 0;
   let processedCount = 0;
 
   for (const user of activeUsers) {
@@ -55,18 +66,30 @@ async function processDailyClosing(req: NextRequest) {
         totalRoyaltyPaid += royalty;
       }
     }
+
+    const repurchaseResult = await calculateUserRepurchaseMatching(user.id);
+    if (repurchaseResult.repurchaseIncome > 0) {
+      totalMatchedBV += repurchaseResult.matchedBV;
+      totalRepurchasePaid += repurchaseResult.repurchaseIncome;
+    }
+
     processedCount++;
   }
 
   // Rank Promotion Check strictly based on cumulative matching reward points (RP)
   await syncAllUsersRanks();
 
+  // Clear cached team volume summaries after closing payouts are recorded
+  invalidateUserTeamCountsCache();
+
   // Update last closing timestamp in system settings
   await prisma.systemSetting.updateMany({
     data: { lastClosingAt: new Date() },
   });
 
-  console.log(`✅ Daily Closing Finished. Evaluated: ${processedCount}, Total Matching: ₹${totalMatchingPaid}, Royalty: ₹${totalRoyaltyPaid}`);
+  console.log(
+    `✅ Daily Closing Finished. Evaluated: ${processedCount}, Matching PV: ₹${totalMatchingPaid}, Royalty: ₹${totalRoyaltyPaid}, Repurchase BV (${totalMatchedBV} BV): ₹${totalRepurchasePaid}`
+  );
 
   return {
     authorized: true,
@@ -78,6 +101,8 @@ async function processDailyClosing(req: NextRequest) {
         totalMatchedPV,
         totalMatchingPaid,
         totalRoyaltyPaid,
+        totalMatchedBV,
+        totalRepurchasePaid,
         timestamp: new Date().toISOString(),
       },
     },
@@ -120,6 +145,8 @@ export async function GET(req: NextRequest) {
       url.searchParams.set('matchedPV', String(result.data.summary.totalMatchedPV));
       url.searchParams.set('matchingPaid', String(result.data.summary.totalMatchingPaid));
       url.searchParams.set('royaltyPaid', String(result.data.summary.totalRoyaltyPaid));
+      url.searchParams.set('matchedBV', String(result.data.summary.totalMatchedBV));
+      url.searchParams.set('repurchasePaid', String(result.data.summary.totalRepurchasePaid));
       return NextResponse.redirect(url);
     }
 

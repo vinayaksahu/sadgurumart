@@ -128,7 +128,7 @@ export default async function AdminWithdrawalsPage({
           <DailyClosingRunner 
             activeMemberCount={activeMemberCount}
             initialClosingMode={(settings as any).closingMode || 'INSTANT'}
-            autoClosingTime={(settings as any).autoClosingTime || '12:00 AM IST'}
+            autoClosingTime={(settings as any).autoClosingTime || '12:01 AM IST'}
             lastClosingAt={(settings as any).lastClosingAt ? new Date((settings as any).lastClosingAt).toISOString() : null}
           />
         ) : (

@@ -302,7 +302,7 @@ export default async function DashboardPage({
     { label: 'Autopool Income', value: `₹${getSum(['AUTOPOOL_INCOME']).toFixed(2)}`, gradient: 'from-[#f43f5e] to-[#ec4899]', icon: TrendingUp },
     { label: 'Leadership Income', value: `₹${getSum(['LEADERSHIP_CTO']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
     { label: 'Repurchase Income', value: `₹${getSum(['REPURCHASE_TEAM']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
-    { label: 'Repurchase Matching Income', value: '₹0.00', gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
+    { label: 'Repurchase Matching Income', value: `₹${getSum(['REPURCHASE_TEAM']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
     { label: 'CTO Income', value: `₹${getSum(['COMPANY_CTO']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
     { label: 'Bike Fund', value: `₹${getSum(['BIKE_FUND']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
     { label: 'Car Fund', value: `₹${getSum(['CAR_FUND']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
@@ -698,8 +698,8 @@ export default async function DashboardPage({
                       {selfRepurchaseBV.toLocaleString('en-IN')} <span className="text-sm font-bold text-purple-700">BV</span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-                      <span>कैशबैक दर:</span>
-                      <strong className="text-purple-800 font-bold">10% Self BV</strong>
+                      <span>टीम मैचिंग बोनस:</span>
+                      <strong className="text-purple-800 font-bold">10% (1:1 BV)</strong>
                     </div>
                   </div>
 

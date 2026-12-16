@@ -41,6 +41,8 @@ export default function DailyClosingRunner({
   const urlMatchedPV = searchParams.get('matchedPV');
   const urlMatchingPaid = searchParams.get('matchingPaid');
   const urlRoyaltyPaid = searchParams.get('royaltyPaid');
+  const urlMatchedBV = searchParams.get('matchedBV');
+  const urlRepurchasePaid = searchParams.get('repurchasePaid');
 
   const [closingMode, setClosingMode] = useState<'INSTANT' | 'MIDNIGHT_12AM'>(
     initialClosingMode === 'MIDNIGHT_12AM' ? 'MIDNIGHT_12AM' : 'INSTANT'
@@ -57,6 +59,8 @@ export default function DailyClosingRunner({
           totalMatchedPV: Number(urlMatchedPV || 0),
           totalMatchingPaid: Number(urlMatchingPaid || 0),
           totalRoyaltyPaid: Number(urlRoyaltyPaid || 0),
+          totalMatchedBV: Number(urlMatchedBV || 0),
+          totalRepurchasePaid: Number(urlRepurchasePaid || 0),
           timestamp: new Date().toLocaleTimeString('hi-IN'),
         }
       : null
@@ -93,7 +97,7 @@ export default function DailyClosingRunner({
   // Run Manual Closing Now
   const handleRunClosing = async () => {
     const confirmed = confirm(
-      'क्या आप क्लोजिंग व पेआउट गणना अभी चलाना चाहते हैं?\n\nयह सभी सक्रिय मेंबर्स का 10% बाइनरी मैचिंग और 10% स्पॉन्सर रॉयल्टी इनकम कैलकुलेट करके उनके वॉलेट में क्रेडिट करेगा।'
+      'क्या आप क्लोजिंग व पेआउट गणना अभी चलाना चाहते हैं?\n\nयह सभी सक्रिय मेंबर्स का 10% बाइनरी मैचिंग (PV), 10% रीपरचेस 1:1 BV मैचिंग, और 10% स्पॉन्सर रॉयल्टी इनकम कैलकुलेट करके उनके मेन वॉलेट में क्रेडिट करेगा।'
     );
     if (!confirmed) return;
 
@@ -264,25 +268,25 @@ export default function DailyClosingRunner({
               </div>
 
               <div className="text-sm font-black text-[#92580a] mb-2">
-                ⏰ दैनिक मिडनाइट क्लोजिंग (प्रतिदिन रात 12:00 बजे IST)
+                ⏰ दैनिक मिडनाइट क्लोजिंग (प्रतिदिन रात 12:01 बजे IST)
               </div>
 
               <p className="text-xs text-slate-600 leading-relaxed mb-4">
-                दिन भर का लेफ्ट व राइट बिजनेस PV वॉल्यूम संचित (Accumulate) रहेगा। <strong>प्रतिदिन रात 12:00 AM IST पर स्वचालित क्लोजिंग</strong> होगी और सभी पात्र मेंबर्स के वॉलेट में पेआउट क्रेडिट होकर विड्रॉल योग्य बनेगा।
+                दिन भर का लेफ्ट व राइट बिजनेस PV व रीपरचेस BV वॉल्यूम संचित (Accumulate) रहेगा। <strong>प्रतिदिन रात 12:01 AM IST पर स्वचालित क्लोजिंग</strong> होगी और सभी पात्र मेंबर्स के मेन वॉलेट में पेआउट क्रेडिट होकर विड्रॉल योग्य बनेगा।
               </p>
 
               <div className="bg-white/90 border border-slate-200/80 rounded-2xl p-3 text-xs space-y-1.5 text-slate-700 mb-4">
                 <div className="flex items-center gap-2 font-medium">
                   <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>दिन भर 1:1 / 2:1 PV वॉल्यूम सुरक्षित संचय</span>
+                  <span>दिन भर 1:1 / 2:1 PV व 1:1 रीपरचेस BV वॉल्यूम संचय</span>
                 </div>
                 <div className="flex items-center gap-2 font-medium">
                   <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>शेड्यूल्ड ऑटो-क्लोजिंग: 12:00 AM IST</span>
+                  <span>शेड्यूल्ड ऑटो-क्लोजिंग: 12:01 AM IST (रीपरचेस हमेशा 12:01 AM पर)</span>
                 </div>
                 <div className="flex items-center gap-2 font-medium">
                   <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>एडमिन कभी भी 'तुरंत क्लोजिंग रन करें' चला सकते हैं</span>
+                  <span>एडमिन कभी भी &apos;तुरंत क्लोजिंग रन करें&apos; चला सकते हैं</span>
                 </div>
               </div>
             </div>
@@ -309,14 +313,14 @@ export default function DailyClosingRunner({
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#fef08a] text-xs font-black uppercase tracking-wider border border-white/20">
               <Zap className="w-3.5 h-3.5 text-[#d4a359]" />
               <span>
-                सक्रिय मोड: {closingMode === 'INSTANT' ? 'Instant Closing (रियल-टाइम)' : 'Auto Closing at 12:00 AM IST'}
+                सक्रिय मोड: {closingMode === 'INSTANT' ? 'Instant Closing (PV रियल-टाइम / Repurchase 12:01 AM IST)' : 'Auto Closing at 12:01 AM IST'}
               </span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
               मैन्युअल क्लोजिंग व पेआउट निष्पादन
             </h2>
             <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-              आप किसी भी समय नीचे दिए गए बटन से सभी सक्रिय डिस्ट्रीब्यूटर्स के संचित PV वॉल्यूम का मूल्यांकन कर बाइनरी मैचिंग, स्पॉन्सर रॉयल्टी और 15 रैंक प्रमोशन को तुरंत प्रोसेस कर सकते हैं।
+              आप किसी भी समय नीचे दिए गए बटन से सभी सक्रिय डिस्ट्रीब्यूटर्स के संचित PV व रीपरचेस BV वॉल्यूम का मूल्यांकन कर बाइनरी मैचिंग, 10% रीपरचेस मैचिंग बोनस, स्पॉन्सर रॉयल्टी और 15 रैंक प्रमोशन को तुरंत प्रोसेस कर सकते हैं।
             </p>
           </div>
 
@@ -358,7 +362,7 @@ export default function DailyClosingRunner({
             <span>क्लोजिंग सफलतापूर्वक संपन्न हुई! ({lastResult.timestamp})</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             <div className="bg-white border border-emerald-200 rounded-2xl p-4 shadow-xs">
               <div className="text-[11px] font-bold text-slate-500">मेंबर्स जिनका मूल्यांकन हुआ</div>
               <div className="text-2xl font-black text-[#144732] mt-0.5">
@@ -369,21 +373,35 @@ export default function DailyClosingRunner({
             <div className="bg-white border border-emerald-200 rounded-2xl p-4 shadow-xs">
               <div className="text-[11px] font-bold text-slate-500">कुल मैच्ड PV वॉल्यूम</div>
               <div className="text-2xl font-black text-blue-700 mt-0.5">
-                {lastResult.totalMatchedPV.toLocaleString('en-IN')} PV
+                {(lastResult.totalMatchedPV ?? 0).toLocaleString('en-IN')} PV
               </div>
             </div>
 
             <div className="bg-white border border-emerald-200 rounded-2xl p-4 shadow-xs">
               <div className="text-[11px] font-bold text-slate-500">कुल 10% बाइनरी इनकम क्रेडिट</div>
               <div className="text-2xl font-black text-emerald-700 mt-0.5">
-                ₹{lastResult.totalMatchingPaid.toLocaleString('en-IN')}
+                ₹{(lastResult.totalMatchingPaid ?? 0).toLocaleString('en-IN')}
               </div>
             </div>
 
             <div className="bg-white border border-emerald-200 rounded-2xl p-4 shadow-xs">
               <div className="text-[11px] font-bold text-slate-500">10% स्पॉन्सर रॉयल्टी इनकम</div>
               <div className="text-2xl font-black text-amber-700 mt-0.5">
-                ₹{lastResult.totalRoyaltyPaid.toLocaleString('en-IN')}
+                ₹{(lastResult.totalRoyaltyPaid ?? 0).toLocaleString('en-IN')}
+              </div>
+            </div>
+
+            <div className="bg-white border border-purple-200 rounded-2xl p-4 shadow-xs">
+              <div className="text-[11px] font-bold text-slate-500">कुल मैच्ड रीपरचेस BV</div>
+              <div className="text-2xl font-black text-purple-700 mt-0.5">
+                {(lastResult.totalMatchedBV ?? 0).toLocaleString('en-IN')} BV
+              </div>
+            </div>
+
+            <div className="bg-white border border-purple-200 rounded-2xl p-4 shadow-xs">
+              <div className="text-[11px] font-bold text-slate-500">10% रीपरचेस मैचिंग इनकम</div>
+              <div className="text-2xl font-black text-indigo-700 mt-0.5">
+                ₹{(lastResult.totalRepurchasePaid ?? 0).toLocaleString('en-IN')}
               </div>
             </div>
           </div>
