@@ -6,7 +6,6 @@ import { getEffectiveMemberAuth } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { Smartphone, Tv, ArrowLeft, Sparkles, ShieldCheck, Zap, Clock, Lock } from 'lucide-react';
-import { isKwikApiTestMode } from '@/lib/kwikapi';
 import RechargeActionForm from './RechargeActionForm';
 
 interface RechargePageProps {
@@ -36,8 +35,6 @@ export default async function RechargePage(props: RechargePageProps) {
 
   if (!user) redirect('/login');
 
-  const isTestMode = isKwikApiTestMode();
-
   return (
     <div className="min-h-screen bg-[#f8f6f0] text-[#1f2937] font-sans flex flex-col">
       {auth.isAdminActive && (
@@ -53,11 +50,8 @@ export default async function RechargePage(props: RechargePageProps) {
                 <ArrowLeft className="w-4 h-4" />
               </Link>
               <h1 className="text-2xl font-black text-[#144732] tracking-tight">
-                यूटिलिटी रिचार्ज एवं 2.50% कैशबैक पोर्टल
+                यूटिलिटी रिचार्ज एवं upto 2.50% कैशबैक पोर्टल
               </h1>
-              <span className="px-3 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-xs">
-                {isTestMode ? 'KwikAPI Testing Ready' : 'KwikAPI Live'}
-              </span>
             </div>
             <p className="text-xs text-slate-500 mt-1">
               हर मोबाइल व डीटीएच रिचार्ज पर फ्लैट 2.50% तुरंत कैशबैक सीधे आपके वॉलेट में
