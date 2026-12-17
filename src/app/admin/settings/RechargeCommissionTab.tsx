@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   DEFAULT_RECHARGE_COMMISSION_CONFIG,
   OPERATOR_SWITCH_OPTIONS,
@@ -18,6 +18,8 @@ interface Props {
 }
 
 export default function RechargeCommissionTab({ value, onChange }: Props) {
+  const [previewAmountInput, setPreviewAmountInput] = useState('100');
+  const previewAmount = Math.max(0, parseFloat(previewAmountInput) || 0);
   const config = normalizeRechargeConfig(value);
 
   const mobileOperators = config.operators.filter((o) => o.category === 'MOBILE_PREPAID');
@@ -92,14 +94,14 @@ export default function RechargeCommissionTab({ value, onChange }: Props) {
               <th className="py-3 px-3">Self Cashback %</th>
               <th className="py-3 px-3">20-Level Team %</th>
               <th className="py-3 px-3">SGM Mart (Co.) %</th>
-              <th className="py-3 px-4">₹100 रिचार्ज पर बंटवारा</th>
+              <th className="py-3 px-4">₹{previewAmount} रिचार्ज पर बंटवारा</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.map((op) => {
               const totalSplit = Math.round((op.selfPercent + op.teamPercent + op.companyPercent) * 100) / 100;
               const isValidSplit = Math.abs(totalSplit - 100) < 0.01;
-              const split100 = calculateRechargeIncomeSplit(100, op);
+              const splitPreview = calculateRechargeIncomeSplit(previewAmount, op);
               const perLevelPct = Math.round((op.teamPercent / 20) * 1000) / 1000;
               const isActive = activeIdSet.has(op.billerId);
 
@@ -171,11 +173,11 @@ export default function RechargeCommissionTab({ value, onChange }: Props) {
                     ) : (
                       <div className="text-[11px] text-slate-700 space-y-0.5 whitespace-nowrap">
                         <div>
-                          <span className="font-bold text-emerald-700">Self: ₹{split100.selfCashback.toFixed(2)}</span>
+                          <span className="font-bold text-emerald-700">Self: ₹{splitPreview.selfCashback.toFixed(2)}</span>
                           {' • '}
-                          <span className="font-bold text-indigo-700">Team: ₹{split100.teamPool.toFixed(2)}</span>
+                          <span className="font-bold text-indigo-700">Team: ₹{splitPreview.teamPool.toFixed(2)}</span>
                           {' • '}
-                          <span className="font-bold text-amber-700">Co: ₹{split100.companyCommission.toFixed(2)}</span>
+                          <span className="font-bold text-amber-700">Co: ₹{splitPreview.companyCommission.toFixed(2)}</span>
                         </div>
                       </div>
                     )}
@@ -259,6 +261,47 @@ export default function RechargeCommissionTab({ value, onChange }: Props) {
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* Preview Amount Calculator Bar */}
+      <div className="bg-white rounded-3xl border border-[#e8e3d5] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 className="text-xs sm:text-sm font-black text-[#144732]">
+            बंटवारा कैलकुलेटर प्रीव्यू (Preview Recharge Amount)
+          </h3>
+          <p className="text-[11px] text-slate-500">
+            कोई भी रिचार्ज राशि डालें (जैसे 100, 200, 899) और नीचे हर ऑपरेटर पर तुरंत Self, 20-Level Team और SGM Mart का हिस्सा देखें
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center rounded-xl border border-[#d8d0bf] bg-[#faf8f4] px-3 py-1.5 focus-within:border-[#144732]">
+            <span className="text-xs font-black text-slate-600 mr-1">₹</span>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={previewAmountInput}
+              onChange={(e) => setPreviewAmountInput(e.target.value)}
+              placeholder="100"
+              className="w-24 bg-transparent text-sm font-black text-slate-900 focus:outline-none"
+            />
+          </div>
+          {['100', '200', '299', '899'].map((amt) => (
+            <button
+              key={amt}
+              type="button"
+              onClick={() => setPreviewAmountInput(amt)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                previewAmountInput === amt
+                  ? 'bg-[#144732] text-white'
+                  : 'bg-slate-100 hover:bg-[#eaf5ed] text-slate-700 hover:text-[#144732]'
+              }`}
+            >
+              ₹{amt}
+            </button>
+          ))}
         </div>
       </div>
 
