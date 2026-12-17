@@ -262,7 +262,7 @@ export default function SgmAppHome({
                     return (
                       <Link
                         key={srv.name}
-                        href="/recharge"
+                        href={srv.name === 'DTH' ? '/app/recharge?type=DTH' : '/app/recharge'}
                         className="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-slate-50 active:scale-95 transition-all cursor-pointer"
                       >
                         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm ${srv.color}`}>

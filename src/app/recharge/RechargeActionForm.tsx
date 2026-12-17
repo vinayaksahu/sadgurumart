@@ -30,9 +30,15 @@ interface ROfferItem {
   validity?: string;
 }
 
-export default function RechargeActionForm() {
-  const [serviceType, setServiceType] = useState<'MOBILE_RECHARGE' | 'DTH_RECHARGE'>('MOBILE_RECHARGE');
-  const [operatorName, setOperatorName] = useState('Jio');
+interface RechargeActionFormProps {
+  initialServiceType?: 'MOBILE_RECHARGE' | 'DTH_RECHARGE';
+}
+
+export default function RechargeActionForm({ initialServiceType = 'MOBILE_RECHARGE' }: RechargeActionFormProps) {
+  const [serviceType, setServiceType] = useState<'MOBILE_RECHARGE' | 'DTH_RECHARGE'>(initialServiceType);
+  const [operatorName, setOperatorName] = useState(
+    initialServiceType === 'DTH_RECHARGE' ? 'Tata Play' : 'Jio'
+  );
   const [targetNumber, setTargetNumber] = useState('');
   const [rechargeAmount, setRechargeAmount] = useState('299');
   const [loading, setLoading] = useState(false);
