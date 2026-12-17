@@ -89,8 +89,25 @@ export default function IncomeHistoryPage() {
     fetchIncomeData(selectedType);
   }, [selectedType]);
 
+function getIncomeMeta(tx: { type: string; referenceId?: string | null }) {
+  if (tx.type === 'REPURCHASE_TEAM' && tx.referenceId?.startsWith('SELF_REP|')) {
+    return {
+      label: 'Self Repurchase Cashback',
+      hindi: 'सेल्फ रीपरचेस कैशबैक (10%)',
+      color: 'bg-fuchsia-100 text-fuchsia-800',
+    };
+  }
+  return (
+    INCOME_META[tx.type] || {
+      label: tx.type,
+      hindi: '',
+      color: 'bg-slate-100 text-slate-700',
+    }
+  );
+}
+
   const filteredTransactions = transactions.filter((tx) => {
-    const meta = INCOME_META[tx.type] || { label: tx.type, hindi: '' };
+    const meta = getIncomeMeta(tx);
     const matchesSearch =
       tx.remarks.toLowerCase().includes(searchTerm.toLowerCase()) ||
       meta.label.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -236,7 +253,7 @@ export default function IncomeHistoryPage() {
               <option value="LEADERSHIP_CTO">Leadership Pool (5% CTO)</option>
               <option value="COMPANY_CTO">Company Turnover (5% CTO)</option>
               <option value="AWARD_REWARD">Awards & Rewards (3% Pool)</option>
-              <option value="REPURCHASE_TEAM">Team Repurchase Bonus (10%)</option>
+              <option value="REPURCHASE_TEAM">Repurchase Bonus (Self &amp; Team 10%)</option>
               <option value="MOBILE_FUND">Mobile Fund (2% CTO)</option>
               <option value="BIKE_FUND">Bike Fund (2% CTO)</option>
               <option value="CAR_FUND">Car Fund (2% CTO)</option>
@@ -283,11 +300,7 @@ export default function IncomeHistoryPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredTransactions.map((tx, idx) => {
-                    const meta = INCOME_META[tx.type] || {
-                      label: tx.type,
-                      hindi: '',
-                      color: 'bg-slate-100 text-slate-700',
-                    };
+                    const meta = getIncomeMeta(tx);
 
                     return (
                       <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">
