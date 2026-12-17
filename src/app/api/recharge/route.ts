@@ -11,13 +11,13 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { serviceType, operatorName, targetNumber, rechargeAmount } = body ?? {};
+    const { serviceType, operatorName, targetNumber, rechargeAmount, stateCode, circleName, detectedOpid } = body ?? {};
 
     if (serviceType !== 'MOBILE_RECHARGE' && serviceType !== 'DTH_RECHARGE') {
       return NextResponse.json({ error: 'Invalid service type.' }, { status: 400 });
     }
 
-    const opid = getKwikApiOpid(String(operatorName || ''));
+    const opid = detectedOpid ? String(detectedOpid).trim() : getKwikApiOpid(String(operatorName || ''));
     if (!opid) {
       return NextResponse.json({ error: 'Unsupported operator selected.' }, { status: 400 });
     }
@@ -80,6 +80,7 @@ export async function POST(req: NextRequest) {
       amount,
       opid,
       orderId,
+      stateCode: stateCode ? String(stateCode).trim() : undefined,
     });
 
     // 3. Handle FAILED -> Refund shoppingBalance
@@ -107,6 +108,7 @@ export async function POST(req: NextRequest) {
             userId: auth.userId,
             serviceType,
             operatorName,
+            circleOrRegion: circleName ? String(circleName) : null,
             targetNumber: cleanNumber,
             rechargeAmount: amount,
             cashbackEarned: 0,
@@ -151,6 +153,7 @@ export async function POST(req: NextRequest) {
           userId: auth.userId,
           serviceType,
           operatorName,
+          circleOrRegion: circleName ? String(circleName) : null,
           targetNumber: cleanNumber,
           rechargeAmount: amount,
           cashbackEarned: kwikResult.status === 'SUCCESS' ? cashback : 0,

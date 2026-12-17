@@ -287,3 +287,285 @@ export async function checkKwikApiBalance(): Promise<{
     return { ok: false, message: err instanceof Error ? err.message : 'Balance check failed' };
   }
 }
+
+function getKwikApiConfig() {
+  const baseUrl = (process.env.KWIKAPI_BASE_URL || 'https://www.kwikapi.com/api/v2').replace(/\/+$/, '');
+  const apiKey = process.env.KWIKAPI_API_KEY?.trim() || '';
+  return { baseUrl, apiKey };
+}
+
+export function mapKwikApiOperatorToUiName(opid?: string, provider?: string): string | null {
+  const id = String(opid || '').trim();
+  const prov = String(provider || '').toLowerCase();
+
+  if (['8', '181', '191', '192', '278', '279'].includes(id) || prov.includes('jio')) {
+    return 'Jio';
+  }
+  if (['1', '177', '193', '284'].includes(id) || prov.includes('airtel')) {
+    return 'Airtel';
+  }
+  if (['3', '21', '178', '285'].includes(id) || prov.includes('vodafone') || prov.includes('idea') || prov === 'vi') {
+    return 'Vi (Vodafone Idea)';
+  }
+  if (['4', '5', '179', '180', '190', '1617'].includes(id) || prov.includes('bsnl')) {
+    return 'BSNL';
+  }
+  return null;
+}
+
+export interface KwikApiOperatorDetectResult {
+  success: boolean;
+  provider?: string;
+  opid?: string;
+  operatorName?: string | null;
+  circleCode?: string;
+  circleName?: string;
+  creditBalance?: string;
+  message?: string;
+}
+
+/**
+ * MNP-aware Operator & Circle Fetch API (POST /api/v2/operator_fetch_v2.php)
+ */
+export async function fetchKwikApiOperator(number: string): Promise<KwikApiOperatorDetectResult> {
+  if (isKwikApiTestMode()) {
+    return {
+      success: true,
+      provider: 'Reliance Jio',
+      opid: '8',
+      operatorName: 'Jio',
+      circleCode: '5',
+      circleName: 'Delhi (DL)',
+      creditBalance: '1000',
+      message: 'Test mode operator detection',
+    };
+  }
+
+  const { baseUrl, apiKey } = getKwikApiConfig();
+  try {
+    const body = new URLSearchParams({
+      api_key: apiKey,
+      number,
+    });
+
+    const response = await fetch(`${baseUrl}/operator_fetch_v2.php`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: body.toString(),
+      cache: 'no-store',
+    });
+
+    const data = (await response.json()) as Record<string, unknown>;
+    const details = (data.details && typeof data.details === 'object' ? data.details : {}) as Record<string, unknown>;
+
+    if (!data.success) {
+      return {
+        success: false,
+        message: String(data.message || 'Operator detection failed'),
+      };
+    }
+
+    const opid = details.opid ? String(details.opid) : undefined;
+    const provider = details.provider ? String(details.provider) : undefined;
+    return {
+      success: true,
+      provider,
+      opid,
+      operatorName: mapKwikApiOperatorToUiName(opid, provider),
+      circleCode: details.circle_code ? String(details.circle_code) : undefined,
+      circleName: details.circle_name ? String(details.circle_name) : undefined,
+      creditBalance: data.credit_balance !== undefined ? String(data.credit_balance) : undefined,
+      message: data.message ? String(data.message) : 'Operator detected',
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      message: err instanceof Error ? err.message : 'Operator detection request failed',
+    };
+  }
+}
+
+export interface KwikApiPlanItem {
+  Type?: string;
+  rs: number | string;
+  validity: string;
+  desc: string;
+}
+
+export interface KwikApiPlansResult {
+  success: boolean;
+  operator?: string;
+  circle?: string;
+  message?: string;
+  plans: Record<string, KwikApiPlanItem[]>;
+}
+
+/**
+ * Recharge Plans Fetch API
+ * Mobile: POST /api/v2/recharge_plans.php
+ * DTH: POST /api/v2/DTH_plans.php
+ */
+export async function fetchKwikApiPlans(params: {
+  serviceType: 'MOBILE_RECHARGE' | 'DTH_RECHARGE';
+  opid: string;
+  stateCode?: string;
+}): Promise<KwikApiPlansResult> {
+  if (isKwikApiTestMode()) {
+    return {
+      success: true,
+      operator: params.serviceType === 'MOBILE_RECHARGE' ? 'JIO' : 'TATA PLAY',
+      circle: 'ALL',
+      message: 'Test mode plans',
+      plans: {
+        Popular: [
+          { Type: 'Unlimited', rs: 299, validity: '28 Days', desc: '2GB/Day + Unlimited Calls + 100 SMS/Day' },
+          { Type: 'Unlimited', rs: 666, validity: '84 Days', desc: '1.5GB/Day + Unlimited Calls + 100 SMS/Day' },
+        ],
+        Data: [
+          { Type: 'Data', rs: 29, validity: '2 Days', desc: '2GB High Speed Data Pack' },
+        ],
+      },
+    };
+  }
+
+  const { baseUrl, apiKey } = getKwikApiConfig();
+  const isDth = params.serviceType === 'DTH_RECHARGE';
+  const endpoint = isDth ? `${baseUrl}/DTH_plans.php` : `${baseUrl}/recharge_plans.php`;
+
+  const body = new URLSearchParams({
+    api_key: apiKey,
+    opid: params.opid,
+    ...(isDth ? {} : { state_code: params.stateCode || '1' }),
+  });
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: body.toString(),
+      cache: 'no-store',
+    });
+
+    const data = (await response.json()) as Record<string, unknown>;
+    const rawPlans =
+      data.plans && typeof data.plans === 'object' && !Array.isArray(data.plans)
+        ? (data.plans as Record<string, KwikApiPlanItem[]>)
+        : {};
+
+    if (!data.success && Object.keys(rawPlans).length === 0) {
+      return {
+        success: false,
+        message: String(data.message || 'Unable to fetch plans'),
+        plans: {},
+      };
+    }
+
+    return {
+      success: true,
+      operator: data.operator ? String(data.operator) : undefined,
+      circle: data.circle ? String(data.circle) : undefined,
+      message: data.message ? String(data.message) : undefined,
+      plans: rawPlans,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      message: err instanceof Error ? err.message : 'Plans fetch request failed',
+      plans: {},
+    };
+  }
+}
+
+export interface KwikApiROfferItem {
+  price: string;
+  ofrtext: string;
+  logdesc?: string;
+  validity?: string;
+}
+
+export interface KwikApiROfferResult {
+  success: boolean;
+  operator?: string;
+  mobileNo?: string;
+  message?: string;
+  offers: KwikApiROfferItem[];
+}
+
+/**
+ * R-Offer Check API (POST /api/v2/R-OFFER_check.php) — Airtel & VI only
+ */
+export async function fetchKwikApiROffers(params: {
+  opid: string;
+  mobile: string;
+}): Promise<KwikApiROfferResult> {
+  if (isKwikApiTestMode()) {
+    return {
+      success: true,
+      operator: 'Airtel',
+      mobileNo: params.mobile,
+      message: 'Test mode R-Offers',
+      offers: [
+        {
+          price: '199',
+          ofrtext: 'Special R-Offer: 1.5GB/Day + Unlimited Calls + 100 SMS/Day',
+          validity: '28',
+        },
+        {
+          price: '299',
+          ofrtext: 'Special R-Offer: 2GB/Day + Unlimited Calls',
+          validity: '28',
+        },
+      ],
+    };
+  }
+
+  const { baseUrl, apiKey } = getKwikApiConfig();
+  const body = new URLSearchParams({
+    api_key: apiKey,
+    opid: params.opid,
+    mobile: params.mobile,
+  });
+
+  try {
+    const response = await fetch(`${baseUrl}/R-OFFER_check.php`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: body.toString(),
+      cache: 'no-store',
+    });
+
+    const data = (await response.json()) as Record<string, unknown>;
+    const offers = Array.isArray(data.offers) ? (data.offers as KwikApiROfferItem[]) : [];
+
+    if (!data.success) {
+      return {
+        success: false,
+        message: String(data.message || 'No R-Offers available'),
+        offers: [],
+      };
+    }
+
+    return {
+      success: true,
+      operator: data.operator ? String(data.operator) : undefined,
+      mobileNo: data.mobile_no ? String(data.mobile_no) : params.mobile,
+      message: data.message ? String(data.message) : 'Offer Successfully Checked',
+      offers,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      message: err instanceof Error ? err.message : 'R-Offer check request failed',
+      offers: [],
+    };
+  }
+}

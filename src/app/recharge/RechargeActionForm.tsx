@@ -1,8 +1,34 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Smartphone, Tv, ArrowRight, Zap, CheckCircle2, AlertCircle, Clock, Lock } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Smartphone,
+  Tv,
+  ArrowRight,
+  Zap,
+  CheckCircle2,
+  AlertCircle,
+  Search,
+  Sparkles,
+  Loader2,
+  MapPin,
+  X,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
+
+interface PlanItem {
+  Type?: string;
+  rs: number | string;
+  validity: string;
+  desc: string;
+}
+
+interface ROfferItem {
+  price: string;
+  ofrtext: string;
+  logdesc?: string;
+  validity?: string;
+}
 
 export default function RechargeActionForm() {
   const [serviceType, setServiceType] = useState<'MOBILE_RECHARGE' | 'DTH_RECHARGE'>('MOBILE_RECHARGE');
@@ -12,6 +38,26 @@ export default function RechargeActionForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  // Operator & Circle Detect state
+  const [detectingOp, setDetectingOp] = useState(false);
+  const [detectedCircleCode, setDetectedCircleCode] = useState<string | null>(null);
+  const [detectedCircleName, setDetectedCircleName] = useState<string | null>(null);
+  const [detectedOpid, setDetectedOpid] = useState<string | null>(null);
+  const [detectedProvider, setDetectedProvider] = useState<string | null>(null);
+  const lastDetectedNumberRef = useRef<string>('');
+
+  // Recharge Plans state
+  const [loadingPlans, setLoadingPlans] = useState(false);
+  const [plansOpen, setPlansOpen] = useState(false);
+  const [plansData, setPlansData] = useState<Record<string, PlanItem[]>>({});
+  const [activePlanCategory, setActivePlanCategory] = useState<string>('');
+
+  // R-Offer state
+  const [loadingROffer, setLoadingROffer] = useState(false);
+  const [rOffersOpen, setROffersOpen] = useState(false);
+  const [rOffers, setROffers] = useState<ROfferItem[]>([]);
+
   const router = useRouter();
 
   const mobileOperators = ['Jio', 'Airtel', 'Vi (Vodafone Idea)', 'BSNL'];
@@ -19,12 +65,132 @@ export default function RechargeActionForm() {
 
   const numAmount = parseFloat(rechargeAmount) || 0;
   const cashback = parseFloat((numAmount * 0.025).toFixed(2));
+  const isROfferSupported =
+    serviceType === 'MOBILE_RECHARGE' &&
+    (operatorName === 'Airtel' || operatorName === 'Vi (Vodafone Idea)');
 
   const handleTabChange = (type: 'MOBILE_RECHARGE' | 'DTH_RECHARGE') => {
     setServiceType(type);
     setOperatorName(type === 'MOBILE_RECHARGE' ? 'Jio' : 'Tata Play');
     setError('');
     setSuccess('');
+    setDetectedCircleCode(null);
+    setDetectedCircleName(null);
+    setDetectedOpid(null);
+    setDetectedProvider(null);
+    lastDetectedNumberRef.current = '';
+    setPlansOpen(false);
+    setPlansData({});
+    setROffersOpen(false);
+    setROffers([]);
+  };
+
+  const detectOperatorAndCircle = async (mobileNum: string) => {
+    const clean = mobileNum.replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(clean)) return;
+    if (lastDetectedNumberRef.current === clean) return;
+
+    lastDetectedNumberRef.current = clean;
+    setDetectingOp(true);
+    try {
+      const res = await fetch('/api/recharge/operator', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ number: clean }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (data.operatorName && mobileOperators.includes(data.operatorName)) {
+          setOperatorName(data.operatorName);
+        }
+        setDetectedOpid(data.opid || null);
+        setDetectedProvider(data.provider || null);
+        setDetectedCircleCode(data.circleCode || null);
+        setDetectedCircleName(data.circleName || null);
+      }
+    } catch {
+      // Silently ignore auto-detect network issues so user can still pick manually
+    } finally {
+      setDetectingOp(false);
+    }
+  };
+
+  useEffect(() => {
+    if (serviceType !== 'MOBILE_RECHARGE') return;
+    const clean = targetNumber.replace(/\D/g, '');
+    if (clean.length === 10 && /^[6-9]\d{9}$/.test(clean)) {
+      detectOperatorAndCircle(clean);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetNumber, serviceType]);
+
+  const handleFetchPlans = async () => {
+    setError('');
+    setLoadingPlans(true);
+    setROffersOpen(false);
+    try {
+      const res = await fetch('/api/recharge/plans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serviceType,
+          operatorName,
+          opid: detectedOpid || undefined,
+          stateCode: detectedCircleCode || '1',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'प्लान्स लोड नहीं हो सके।');
+
+      const categories = Object.keys(data.plans || {}).filter(
+        (cat) => Array.isArray(data.plans[cat]) && data.plans[cat].length > 0
+      );
+      if (categories.length === 0) {
+        throw new Error('इस ऑपरेटर/सर्कल के लिए कोई प्लान उपलब्ध नहीं है।');
+      }
+      setPlansData(data.plans);
+      setActivePlanCategory(categories[0]);
+      setPlansOpen(true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'प्लान्स लोड करने में त्रुटि हुई।');
+    } finally {
+      setLoadingPlans(false);
+    }
+  };
+
+  const handleFetchROffers = async () => {
+    setError('');
+    const clean = targetNumber.replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(clean)) {
+      setError('R-Offer देखने के लिए पहले 10 अंकों का मोबाइल नंबर दर्ज करें।');
+      return;
+    }
+
+    setLoadingROffer(true);
+    setPlansOpen(false);
+    try {
+      const res = await fetch('/api/recharge/r-offer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          operatorName,
+          opid: detectedOpid || undefined,
+          mobile: clean,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'R-Offer उपलब्ध नहीं है।');
+
+      if (!Array.isArray(data.offers) || data.offers.length === 0) {
+        throw new Error('इस नंबर पर अभी कोई विशेष R-Offer उपलब्ध नहीं है।');
+      }
+      setROffers(data.offers);
+      setROffersOpen(true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'R-Offer चेक करने में त्रुटि हुई।');
+    } finally {
+      setLoadingROffer(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -42,6 +208,9 @@ export default function RechargeActionForm() {
           operatorName,
           targetNumber,
           rechargeAmount: numAmount,
+          stateCode: detectedCircleCode || undefined,
+          circleName: detectedCircleName || undefined,
+          detectedOpid: detectedOpid || undefined,
         }),
       });
 
@@ -54,13 +223,24 @@ export default function RechargeActionForm() {
         setSuccess(`रिचार्ज सफल! ₹${data.cashback} कैशबैक आपके शॉपिंग वॉलेट में क्रेडिट कर दिया गया है।`);
       }
       setTargetNumber('');
+      setDetectedCircleCode(null);
+      setDetectedCircleName(null);
+      setDetectedOpid(null);
+      setDetectedProvider(null);
+      lastDetectedNumberRef.current = '';
+      setPlansOpen(false);
+      setROffersOpen(false);
       router.refresh();
-    } catch (err: any) {
-      setError(err.message || 'Error executing recharge');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error executing recharge');
     } finally {
       setLoading(false);
     }
   };
+
+  const planCategories = Object.keys(plansData).filter(
+    (cat) => Array.isArray(plansData[cat]) && plansData[cat].length > 0
+  );
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -107,6 +287,51 @@ export default function RechargeActionForm() {
         </div>
       )}
 
+      {/* Mobile Number or DTH Subscriber ID */}
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <label className="block text-xs font-bold text-slate-700">
+            {serviceType === 'MOBILE_RECHARGE'
+              ? 'मोबाइल नंबर (10-Digit Mobile)'
+              : 'डीटीएच ग्राहक आईडी (Subscriber ID)'}{' '}
+            *
+          </label>
+          {serviceType === 'MOBILE_RECHARGE' && detectingOp && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#144732]">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              ऑपरेटर खोज रहे हैं...
+            </span>
+          )}
+        </div>
+        <input
+          type="text"
+          value={targetNumber}
+          onChange={(e) => {
+            setTargetNumber(e.target.value);
+            if (e.target.value.replace(/\D/g, '').length < 10) {
+              setDetectedCircleCode(null);
+              setDetectedCircleName(null);
+              setDetectedOpid(null);
+              setDetectedProvider(null);
+              lastDetectedNumberRef.current = '';
+            }
+          }}
+          placeholder={serviceType === 'MOBILE_RECHARGE' ? 'e.g. 9876543210' : 'e.g. 1023456789'}
+          required
+          className="w-full bg-[#faf8f4] border border-[#d8d0bf] focus:border-[#144732] rounded-xl px-4 py-2.5 text-sm font-mono text-slate-900 focus:outline-none"
+        />
+
+        {serviceType === 'MOBILE_RECHARGE' && (detectedCircleName || detectedProvider) && (
+          <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
+            <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+            <span>
+              {detectedProvider || operatorName}
+              {detectedCircleName ? ` • ${detectedCircleName}` : ''}
+            </span>
+          </div>
+        )}
+      </div>
+
       {/* Operator Select */}
       <div>
         <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -114,7 +339,12 @@ export default function RechargeActionForm() {
         </label>
         <select
           value={operatorName}
-          onChange={(e) => setOperatorName(e.target.value)}
+          onChange={(e) => {
+            setOperatorName(e.target.value);
+            setDetectedOpid(null);
+            setPlansOpen(false);
+            setROffersOpen(false);
+          }}
           className="w-full bg-[#faf8f4] border border-[#d8d0bf] focus:border-[#144732] rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 focus:outline-none"
         >
           {(serviceType === 'MOBILE_RECHARGE' ? mobileOperators : dthOperators).map((op) => (
@@ -125,26 +355,44 @@ export default function RechargeActionForm() {
         </select>
       </div>
 
-      {/* Mobile Number or DTH Subscriber ID */}
+      {/* Recharge Amount + Browse Plans & R-Offer Buttons */}
       <div>
-        <label className="block text-xs font-bold text-slate-700 mb-1.5">
-          {serviceType === 'MOBILE_RECHARGE' ? 'मोबाइल नंबर (10-Digit Mobile)' : 'डीटीएच ग्राहक आईडी (Subscriber ID)'} *
-        </label>
-        <input
-          type="text"
-          value={targetNumber}
-          onChange={(e) => setTargetNumber(e.target.value)}
-          placeholder={serviceType === 'MOBILE_RECHARGE' ? 'e.g. 9876543210' : 'e.g. 1023456789'}
-          required
-          className="w-full bg-[#faf8f4] border border-[#d8d0bf] focus:border-[#144732] rounded-xl px-4 py-2.5 text-sm font-mono text-slate-900 focus:outline-none"
-        />
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <label className="block text-xs font-bold text-slate-700">
+            रिचार्ज राशि (Recharge Amount in ₹) *
+          </label>
+          <div className="flex items-center gap-2">
+            {isROfferSupported && (
+              <button
+                type="button"
+                onClick={handleFetchROffers}
+                disabled={loadingROffer}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {loadingROffer ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3 h-3 text-amber-600" />
+                )}
+                <span>R-Offer देखें</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleFetchPlans}
+              disabled={loadingPlans}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#eaf5ed] hover:bg-[#d7ecd9] border border-[#144732]/25 text-[#144732] text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {loadingPlans ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Search className="w-3 h-3" />
+              )}
+              <span>प्लान्स देखें (View Plans)</span>
+            </button>
+          </div>
+        </div>
 
-      {/* Recharge Amount */}
-      <div>
-        <label className="block text-xs font-bold text-slate-700 mb-1.5">
-          रिचार्ज राशि (Recharge Amount in ₹) *
-        </label>
         <input
           type="number"
           min="10"
@@ -170,6 +418,110 @@ export default function RechargeActionForm() {
         </div>
       </div>
 
+      {/* R-Offer Panel */}
+      {rOffersOpen && rOffers.length > 0 && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-black text-amber-950">
+              <Sparkles className="w-4 h-4 text-amber-600" />
+              <span>स्पेशल R-Offers ({operatorName})</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setROffersOpen(false)}
+              className="p-1 rounded-lg hover:bg-amber-200/50 text-amber-900 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+            {rOffers.map((offer, idx) => (
+              <button
+                key={`${offer.price}-${idx}`}
+                type="button"
+                onClick={() => {
+                  setRechargeAmount(String(offer.price));
+                  setROffersOpen(false);
+                }}
+                className="w-full text-left p-3 rounded-xl bg-white hover:bg-amber-100/70 border border-amber-200 transition-colors cursor-pointer flex items-start justify-between gap-3"
+              >
+                <div className="space-y-0.5">
+                  <p className="text-xs font-semibold text-slate-800 leading-snug">{offer.ofrtext}</p>
+                  {offer.validity && (
+                    <span className="inline-block text-[10px] font-bold text-amber-800">
+                      Validity: {offer.validity} Days
+                    </span>
+                  )}
+                </div>
+                <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#144732] text-white text-xs font-black">
+                  ₹{offer.price}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Plans Browser Panel */}
+      {plansOpen && planCategories.length > 0 && (
+        <div className="rounded-2xl border border-[#144732]/25 bg-[#faf8f4] p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-black text-[#144732]">
+              {operatorName} प्लान्स {detectedCircleName ? `(${detectedCircleName})` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPlansOpen(false)}
+              className="p-1 rounded-lg hover:bg-slate-200 text-slate-600 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {planCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setActivePlanCategory(cat)}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                  activePlanCategory === cat
+                    ? 'bg-[#144732] text-white'
+                    : 'bg-white text-slate-600 border border-[#e8e3d5] hover:text-[#144732]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+            {(plansData[activePlanCategory] || []).map((plan, idx) => (
+              <button
+                key={`${plan.rs}-${idx}`}
+                type="button"
+                onClick={() => {
+                  setRechargeAmount(String(plan.rs));
+                  setPlansOpen(false);
+                }}
+                className="w-full text-left p-3 rounded-xl bg-white hover:bg-[#eaf5ed] border border-[#e8e3d5] transition-colors cursor-pointer flex items-start justify-between gap-3"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-[11px] font-bold text-[#144732]">
+                    <span>Validity: {plan.validity || 'N/A'}</span>
+                    {plan.Type && <span className="text-slate-400">• {plan.Type}</span>}
+                  </div>
+                  <p className="text-xs text-slate-700 leading-snug">{plan.desc}</p>
+                </div>
+                <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#144732] text-white text-xs font-black">
+                  ₹{plan.rs}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Instant 2.5% Cashback Summary Banner */}
       {numAmount > 0 && (
         <div className="p-4 rounded-2xl bg-[#eaf5ed] border border-[#144732]/20 flex items-center justify-between text-xs">
@@ -177,9 +529,7 @@ export default function RechargeActionForm() {
             <div className="font-bold text-[#144732]">2.50% इंस्टेंट कैशबैक अर्न:</div>
             <div className="text-[11px] text-slate-500">तुरंत आपके शॉपिंग वॉलेट में क्रेडिट होगा</div>
           </div>
-          <div className="text-xl font-black text-[#144732]">
-            +₹{cashback}
-          </div>
+          <div className="text-xl font-black text-[#144732]">+₹{cashback}</div>
         </div>
       )}
 
