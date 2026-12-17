@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { calculateUserBinaryMatching } from '@/lib/mlm/binaryEngine';
-import { calculateUserRepurchaseMatching } from '@/lib/mlm/repurchaseEngine';
+import {
+  calculateUserRepurchaseMatching,
+  calculateUserSelfRepurchase,
+} from '@/lib/mlm/repurchaseEngine';
 import { creditSponsorMatchingRoyalty } from '@/lib/mlm/royaltyEngine';
 import { syncAllUsersRanks } from '@/lib/mlm/rankEngine';
 import { invalidateUserTeamCountsCache } from '@/lib/mlm/teamUtils';
@@ -52,6 +55,8 @@ async function processDailyClosing(req: NextRequest) {
   let totalRoyaltyPaid = 0;
   let totalMatchedBV = 0;
   let totalRepurchasePaid = 0;
+  let totalSelfBV = 0;
+  let totalSelfRepurchasePaid = 0;
   let processedCount = 0;
 
   for (const user of activeUsers) {
@@ -73,6 +78,12 @@ async function processDailyClosing(req: NextRequest) {
       totalRepurchasePaid += repurchaseResult.repurchaseIncome;
     }
 
+    const selfRepResult = await calculateUserSelfRepurchase(user.id);
+    if (selfRepResult.selfRepurchaseIncome > 0) {
+      totalSelfBV += selfRepResult.creditedSelfBV;
+      totalSelfRepurchasePaid += selfRepResult.selfRepurchaseIncome;
+    }
+
     processedCount++;
   }
 
@@ -88,7 +99,7 @@ async function processDailyClosing(req: NextRequest) {
   });
 
   console.log(
-    `✅ Daily Closing Finished. Evaluated: ${processedCount}, Matching PV: ₹${totalMatchingPaid}, Royalty: ₹${totalRoyaltyPaid}, Repurchase BV (${totalMatchedBV} BV): ₹${totalRepurchasePaid}`
+    `✅ Daily Closing Finished. Evaluated: ${processedCount}, Matching PV: ₹${totalMatchingPaid}, Royalty: ₹${totalRoyaltyPaid}, Team Repurchase (${totalMatchedBV} BV): ₹${totalRepurchasePaid}, Self Repurchase (${totalSelfBV} BV): ₹${totalSelfRepurchasePaid}`
   );
 
   return {
@@ -103,6 +114,8 @@ async function processDailyClosing(req: NextRequest) {
         totalRoyaltyPaid,
         totalMatchedBV,
         totalRepurchasePaid,
+        totalSelfBV,
+        totalSelfRepurchasePaid,
         timestamp: new Date().toISOString(),
       },
     },
@@ -147,6 +160,8 @@ export async function GET(req: NextRequest) {
       url.searchParams.set('royaltyPaid', String(result.data.summary.totalRoyaltyPaid));
       url.searchParams.set('matchedBV', String(result.data.summary.totalMatchedBV));
       url.searchParams.set('repurchasePaid', String(result.data.summary.totalRepurchasePaid));
+      url.searchParams.set('selfBV', String(result.data.summary.totalSelfBV));
+      url.searchParams.set('selfRepurchasePaid', String(result.data.summary.totalSelfRepurchasePaid));
       return NextResponse.redirect(url);
     }
 

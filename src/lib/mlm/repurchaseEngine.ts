@@ -4,8 +4,10 @@ import { creditIncomeWithAutoPoolCheck } from './incomeDistributor';
 import { invalidateUserTeamCountsCache, queryBinaryLegVolumes } from './teamUtils';
 
 const REPURCHASE_MATCH_RATE = 0.10; // 10% of 1:1 matched Left & Right BV
+const SELF_REPURCHASE_RATE = 0.10; // 10% of Self Repurchase BV
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const REP_MATCH_REF_PREFIX = 'REP_MATCH|';
+const SELF_REP_REF_PREFIX = 'SELF_REP|';
 
 export interface RepurchaseMatchingResult {
   matchedBV: number;
@@ -16,8 +18,27 @@ export interface RepurchaseMatchingResult {
   rightCarryBV: number;
 }
 
+export interface SelfRepurchaseResult {
+  creditedSelfBV: number;
+  selfRepurchaseIncome: number;
+  totalSelfBV: number;
+}
+
 function roundTwo(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function getIstDateKey(): string {
+  return new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+async function runPostCommitAutoPool(userId: string, shouldPlace: boolean): Promise<void> {
+  if (!shouldPlace) return;
+  try {
+    await placeInAutoPool(userId, 1);
+  } catch (poolErr) {
+    console.error('AutoPool placement error after repurchase deduction:', poolErr);
+  }
 }
 
 function parseAlreadyMatchedBV(
@@ -25,6 +46,7 @@ function parseAlreadyMatchedBV(
 ): number {
   return transactions.reduce((sum, item) => {
     if (item.amount <= 0) return sum;
+    if (item.referenceId?.startsWith(SELF_REP_REF_PREFIX)) return sum;
     if (item.referenceId && item.referenceId.startsWith(REP_MATCH_REF_PREFIX)) {
       const parsed = Number(item.referenceId.split('|')[1]);
       if (Number.isFinite(parsed) && parsed >= 0) {
@@ -32,6 +54,20 @@ function parseAlreadyMatchedBV(
       }
     }
     return sum + item.amount / REPURCHASE_MATCH_RATE;
+  }, 0);
+}
+
+function parseAlreadyCreditedSelfBV(
+  transactions: Array<{ amount: number; referenceId: string | null }>
+): number {
+  return transactions.reduce((sum, item) => {
+    if (item.amount <= 0) return sum;
+    if (!item.referenceId?.startsWith(SELF_REP_REF_PREFIX)) return sum;
+    const parsed = Number(item.referenceId.split('|')[1]);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      return sum + parsed;
+    }
+    return sum + item.amount / SELF_REPURCHASE_RATE;
   }, 0);
 }
 
@@ -43,7 +79,7 @@ function parseAlreadyMatchedBV(
 export async function calculateUserRepurchaseMatching(
   userId: string
 ): Promise<RepurchaseMatchingResult> {
-  const istDateKey = new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 10);
+  const istDateKey = getIstDateKey();
 
   const txOutcome = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`repurchase_closing_${userId}`}))`;
@@ -159,17 +195,102 @@ export async function calculateUserRepurchaseMatching(
     };
   });
 
-  if (txOutcome.shouldPlaceAutoPool) {
-    try {
-      await placeInAutoPool(userId, 1);
-    } catch (poolErr) {
-      console.error('AutoPool placement error after repurchase matching deduction:', poolErr);
-    }
-  }
+  await runPostCommitAutoPool(userId, txOutcome.shouldPlaceAutoPool);
 
   if (txOutcome.result.matchedBV > 0) {
     invalidateUserTeamCountsCache(userId);
   }
+
+  return txOutcome.result;
+}
+
+/**
+ * Calculates and credits Self Repurchase Cashback (10% of unpaid Self Repurchase BV to Main Wallet).
+ * Runs during the 12:01 AM IST daily closing (and manual Admin closing) with a per-user advisory lock.
+ */
+export async function calculateUserSelfRepurchase(
+  userId: string
+): Promise<SelfRepurchaseResult> {
+  const istDateKey = getIstDateKey();
+
+  const txOutcome = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`self_repurchase_closing_${userId}`}))`;
+
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        userCode: true,
+        isActive: true,
+        wallet: { select: { id: true } },
+      },
+    });
+
+    if (!user || !user.isActive || !user.wallet) {
+      return {
+        result: { creditedSelfBV: 0, selfRepurchaseIncome: 0, totalSelfBV: 0 },
+        shouldPlaceAutoPool: false,
+      };
+    }
+
+    const [ordersAgg, prevTxs] = await Promise.all([
+      tx.order.aggregate({
+        where: {
+          OR: [
+            { targetUserCode: user.userCode },
+            { userId: user.id, targetUserCode: null },
+          ],
+          paymentStatus: 'PAID',
+          orderStatus: { not: 'CANCELLED' },
+          isActivation: false,
+        },
+        _sum: { totalBV: true },
+      }),
+      tx.walletTransaction.findMany({
+        where: {
+          walletId: user.wallet.id,
+          type: 'REPURCHASE_TEAM',
+        },
+        select: {
+          amount: true,
+          referenceId: true,
+        },
+      }),
+    ]);
+
+    const totalSelfBV = roundTwo(Number(ordersAgg._sum.totalBV || 0));
+    const alreadyCreditedSelfBV = parseAlreadyCreditedSelfBV(prevTxs);
+    const unpaidSelfBV = Math.max(0, roundTwo(totalSelfBV - alreadyCreditedSelfBV));
+    const selfRepurchaseIncome = roundTwo(unpaidSelfBV * SELF_REPURCHASE_RATE);
+
+    if (unpaidSelfBV <= 0 || selfRepurchaseIncome <= 0) {
+      return {
+        result: { creditedSelfBV: 0, selfRepurchaseIncome: 0, totalSelfBV },
+        shouldPlaceAutoPool: false,
+      };
+    }
+
+    const creditResult = await creditIncomeWithAutoPoolCheck({
+      userId: user.id,
+      amount: selfRepurchaseIncome,
+      type: 'REPURCHASE_TEAM',
+      remarks: `Self Repurchase Cashback (10% Self BV): ${unpaidSelfBV} BV @ 10%`,
+      referenceId: `${SELF_REP_REF_PREFIX}${unpaidSelfBV}|${istDateKey}`,
+      tx,
+      skipAutoPoolPlacement: true,
+    });
+
+    return {
+      result: {
+        creditedSelfBV: unpaidSelfBV,
+        selfRepurchaseIncome,
+        totalSelfBV,
+      },
+      shouldPlaceAutoPool: Boolean(creditResult.shouldPlaceAutoPool),
+    };
+  });
+
+  await runPostCommitAutoPool(userId, txOutcome.shouldPlaceAutoPool);
 
   return txOutcome.result;
 }

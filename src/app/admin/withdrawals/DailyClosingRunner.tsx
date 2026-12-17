@@ -43,6 +43,8 @@ export default function DailyClosingRunner({
   const urlRoyaltyPaid = searchParams.get('royaltyPaid');
   const urlMatchedBV = searchParams.get('matchedBV');
   const urlRepurchasePaid = searchParams.get('repurchasePaid');
+  const urlSelfBV = searchParams.get('selfBV');
+  const urlSelfRepurchasePaid = searchParams.get('selfRepurchasePaid');
 
   const [closingMode, setClosingMode] = useState<'INSTANT' | 'MIDNIGHT_12AM'>(
     initialClosingMode === 'MIDNIGHT_12AM' ? 'MIDNIGHT_12AM' : 'INSTANT'
@@ -61,6 +63,8 @@ export default function DailyClosingRunner({
           totalRoyaltyPaid: Number(urlRoyaltyPaid || 0),
           totalMatchedBV: Number(urlMatchedBV || 0),
           totalRepurchasePaid: Number(urlRepurchasePaid || 0),
+          totalSelfBV: Number(urlSelfBV || 0),
+          totalSelfRepurchasePaid: Number(urlSelfRepurchasePaid || 0),
           timestamp: new Date().toLocaleTimeString('hi-IN'),
         }
       : null
@@ -97,7 +101,7 @@ export default function DailyClosingRunner({
   // Run Manual Closing Now
   const handleRunClosing = async () => {
     const confirmed = confirm(
-      'क्या आप क्लोजिंग व पेआउट गणना अभी चलाना चाहते हैं?\n\nयह सभी सक्रिय मेंबर्स का 10% बाइनरी मैचिंग (PV), 10% रीपरचेस 1:1 BV मैचिंग, और 10% स्पॉन्सर रॉयल्टी इनकम कैलकुलेट करके उनके मेन वॉलेट में क्रेडिट करेगा।'
+      'क्या आप क्लोजिंग व पेआउट गणना अभी चलाना चाहते हैं?\n\nयह सभी सक्रिय मेंबर्स का 10% बाइनरी मैचिंग (PV), 10% टीम रीपरचेस 1:1 BV मैचिंग, 10% सेल्फ रीपरचेस BV कैशबैक और 10% स्पॉन्सर रॉयल्टी इनकम कैलकुलेट करके उनके मेन वॉलेट में क्रेडिट करेगा।'
     );
     if (!confirmed) return;
 
@@ -278,11 +282,11 @@ export default function DailyClosingRunner({
               <div className="bg-white/90 border border-slate-200/80 rounded-2xl p-3 text-xs space-y-1.5 text-slate-700 mb-4">
                 <div className="flex items-center gap-2 font-medium">
                   <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>दिन भर 1:1 / 2:1 PV व 1:1 रीपरचेस BV वॉल्यूम संचय</span>
+                  <span>दिन भर PV व रीपरचेस (Self + Team) BV वॉल्यूम संचय</span>
                 </div>
                 <div className="flex items-center gap-2 font-medium">
                   <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>शेड्यूल्ड ऑटो-क्लोजिंग: 12:01 AM IST (रीपरचेस हमेशा 12:01 AM पर)</span>
+                  <span>शेड्यूल्ड ऑटो-क्लोजिंग: 12:01 AM IST (सेल्फ + टीम रीपरचेस 12:01 AM पर)</span>
                 </div>
                 <div className="flex items-center gap-2 font-medium">
                   <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -320,7 +324,7 @@ export default function DailyClosingRunner({
               मैन्युअल क्लोजिंग व पेआउट निष्पादन
             </h2>
             <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-              आप किसी भी समय नीचे दिए गए बटन से सभी सक्रिय डिस्ट्रीब्यूटर्स के संचित PV व रीपरचेस BV वॉल्यूम का मूल्यांकन कर बाइनरी मैचिंग, 10% रीपरचेस मैचिंग बोनस, स्पॉन्सर रॉयल्टी और 15 रैंक प्रमोशन को तुरंत प्रोसेस कर सकते हैं।
+              आप किसी भी समय नीचे दिए गए बटन से सभी सक्रिय डिस्ट्रीब्यूटर्स के संचित PV, टीम रीपरचेस BV व सेल्फ रीपरचेस BV वॉल्यूम का मूल्यांकन कर बाइनरी मैचिंग, 10% रीपरचेस मैचिंग, 10% सेल्फ रीपरचेस, स्पॉन्सर रॉयल्टी और 15 रैंक प्रमोशन को तुरंत प्रोसेस कर सकते हैं।
             </p>
           </div>
 
@@ -362,7 +366,7 @@ export default function DailyClosingRunner({
             <span>क्लोजिंग सफलतापूर्वक संपन्न हुई! ({lastResult.timestamp})</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="bg-white border border-emerald-200 rounded-2xl p-4 shadow-xs">
               <div className="text-[11px] font-bold text-slate-500">मेंबर्स जिनका मूल्यांकन हुआ</div>
               <div className="text-2xl font-black text-[#144732] mt-0.5">
@@ -392,16 +396,30 @@ export default function DailyClosingRunner({
             </div>
 
             <div className="bg-white border border-purple-200 rounded-2xl p-4 shadow-xs">
-              <div className="text-[11px] font-bold text-slate-500">कुल मैच्ड रीपरचेस BV</div>
+              <div className="text-[11px] font-bold text-slate-500">कुल मैच्ड टीम रीपरचेस BV</div>
               <div className="text-2xl font-black text-purple-700 mt-0.5">
                 {(lastResult.totalMatchedBV ?? 0).toLocaleString('en-IN')} BV
               </div>
             </div>
 
             <div className="bg-white border border-purple-200 rounded-2xl p-4 shadow-xs">
-              <div className="text-[11px] font-bold text-slate-500">10% रीपरचेस मैचिंग इनकम</div>
+              <div className="text-[11px] font-bold text-slate-500">10% टीम रीपरचेस इनकम</div>
               <div className="text-2xl font-black text-indigo-700 mt-0.5">
                 ₹{(lastResult.totalRepurchasePaid ?? 0).toLocaleString('en-IN')}
+              </div>
+            </div>
+
+            <div className="bg-white border border-fuchsia-200 rounded-2xl p-4 shadow-xs">
+              <div className="text-[11px] font-bold text-slate-500">कुल सेल्फ रीपरचेस BV</div>
+              <div className="text-2xl font-black text-fuchsia-700 mt-0.5">
+                {(lastResult.totalSelfBV ?? 0).toLocaleString('en-IN')} BV
+              </div>
+            </div>
+
+            <div className="bg-white border border-fuchsia-200 rounded-2xl p-4 shadow-xs">
+              <div className="text-[11px] font-bold text-slate-500">10% सेल्फ रीपरचेस इनकम</div>
+              <div className="text-2xl font-black text-violet-700 mt-0.5">
+                ₹{(lastResult.totalSelfRepurchasePaid ?? 0).toLocaleString('en-IN')}
               </div>
             </div>
           </div>
