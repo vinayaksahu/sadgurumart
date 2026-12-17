@@ -28,8 +28,8 @@ export interface DistributeRechargeCashbackResult {
 
 /**
  * Distributes Recharge Cashback Income on a successful recharge:
- * 1. Self Recharge Cashback -> User's Shopping Wallet
- * 2. 20-Level Team Recharge Cashback -> Sponsor upline chain (Levels 1-20) Main Wallet
+ * 1. Self Recharge Cashback -> User's Main Income Wallet (shows in Income History)
+ * 2. 20-Level Team Recharge Cashback -> Sponsor upline chain (Levels 1-20) Main Income Wallet
  */
 export async function distributeRechargeCashback({
   tx,
@@ -50,22 +50,25 @@ export async function distributeRechargeCashback({
   const txType: TransactionType =
     serviceType === 'MOBILE_RECHARGE' ? 'MOBILE_RECHARGE_CASHBACK' : 'DTH_RECHARGE_CASHBACK';
 
-  // 1. Credit Self Recharge Cashback to user's Shopping Wallet
+  // 1. Credit Self Recharge Cashback to user's Main Income Wallet
   if (split.selfCashback > 0) {
     const credited = await tx.wallet.update({
       where: { id: walletId },
-      data: { shoppingBalance: { increment: split.selfCashback } },
+      data: {
+        mainBalance: { increment: split.selfCashback },
+        totalEarned: { increment: split.selfCashback },
+      },
     });
 
     await tx.walletTransaction.create({
       data: {
         walletId,
         type: txType,
-        walletScope: 'SHOPPING',
+        walletScope: 'MAIN',
         amount: split.selfCashback,
-        closingBalance: credited.shoppingBalance,
+        closingBalance: credited.mainBalance,
         referenceId: orderId,
-        remarks: `Self Recharge Cashback (${rule?.selfPercent ?? 70}% of ${split.commissionPercent}% comm.) on ${operatorName} (${targetNumber})`,
+        remarks: `Self Recharge Cashback (${rule?.selfPercent ?? 70}% of ${split.commissionPercent}% comm.) on ₹${rechargeAmount} ${operatorName} (${targetNumber})`,
       },
     });
   }
@@ -122,7 +125,7 @@ export async function distributeRechargeCashback({
             amount: split.perLevelCashback,
             closingBalance: updatedUplineWallet.mainBalance,
             referenceId: `${orderId}_L${level}`,
-            remarks: `Level ${level} Team Recharge Cashback from ${sourceCode} (${operatorName} ${targetNumber})`,
+            remarks: `Level ${level} Team Recharge Cashback from ${sourceCode} on ₹${rechargeAmount} ${operatorName} (${targetNumber})`,
           },
         });
 

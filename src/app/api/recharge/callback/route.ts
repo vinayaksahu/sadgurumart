@@ -88,22 +88,62 @@ export async function GET(req: NextRequest) {
 
     if (verifiedStatus === 'FAILED') {
       await prisma.$transaction(async (tx) => {
-        const refunded = await tx.wallet.update({
-          where: { id: wallet.id },
-          data: { shoppingBalance: { increment: recharge.rechargeAmount } },
-        });
-
-        await tx.walletTransaction.create({
-          data: {
+        const purchaseTxs = await tx.walletTransaction.findMany({
+          where: {
             walletId: wallet.id,
-            type: 'SYSTEM_CREDIT',
-            walletScope: 'SHOPPING',
-            amount: recharge.rechargeAmount,
-            closingBalance: refunded.shoppingBalance,
             referenceId: clientId,
-            remarks: `Refund for failed ${recharge.operatorName} recharge (${recharge.targetNumber})`,
+            type: 'WALLET_PURCHASE',
           },
         });
+
+        let refundShopping = 0;
+        let refundMain = 0;
+        for (const ptx of purchaseTxs) {
+          if (ptx.walletScope === 'MAIN') {
+            refundMain += Math.abs(ptx.amount);
+          } else {
+            refundShopping += Math.abs(ptx.amount);
+          }
+        }
+        if (refundShopping === 0 && refundMain === 0) {
+          refundShopping = recharge.rechargeAmount;
+        }
+
+        const refunded = await tx.wallet.update({
+          where: { id: wallet.id },
+          data: {
+            ...(refundShopping > 0 ? { shoppingBalance: { increment: refundShopping } } : {}),
+            ...(refundMain > 0 ? { mainBalance: { increment: refundMain } } : {}),
+          },
+        });
+
+        if (refundShopping > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: wallet.id,
+              type: 'SYSTEM_CREDIT',
+              walletScope: 'SHOPPING',
+              amount: refundShopping,
+              closingBalance: refunded.shoppingBalance,
+              referenceId: clientId,
+              remarks: `Refund for failed ${recharge.operatorName} recharge (${recharge.targetNumber})`,
+            },
+          });
+        }
+
+        if (refundMain > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: wallet.id,
+              type: 'SYSTEM_CREDIT',
+              walletScope: 'MAIN',
+              amount: refundMain,
+              closingBalance: refunded.mainBalance,
+              referenceId: clientId,
+              remarks: `Refund for failed ${recharge.operatorName} recharge (${recharge.targetNumber})`,
+            },
+          });
+        }
 
         await tx.utilityRecharge.update({
           where: { id: recharge.id },

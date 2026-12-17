@@ -14,7 +14,21 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { serviceType, operatorName, targetNumber, rechargeAmount, stateCode, circleName, detectedOpid } = body ?? {};
+    const {
+      serviceType,
+      operatorName,
+      targetNumber,
+      rechargeAmount,
+      stateCode,
+      circleName,
+      detectedOpid,
+      walletSource,
+    } = body ?? {};
+
+    const sourceMode: 'MAIN' | 'SHOPPING' | 'BOTH' =
+      walletSource === 'MAIN' || walletSource === 'SHOPPING' || walletSource === 'BOTH'
+        ? walletSource
+        : 'BOTH';
 
     if (serviceType !== 'MOBILE_RECHARGE' && serviceType !== 'DTH_RECHARGE') {
       return NextResponse.json({ error: 'Invalid service type.' }, { status: 400 });
@@ -46,37 +60,83 @@ export async function POST(req: NextRequest) {
 
     const orderId = `SGM${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // 1. Verify wallet balance and deduct atomically before calling KwikAPI
+    // 1. Verify wallet balance (Main Wallet, Cashback/Shopping Wallet, or Both) and deduct atomically
     const wallet = await prisma.wallet.findUnique({
       where: { userId: auth.userId },
     });
 
-    if (!wallet || wallet.shoppingBalance < amount) {
-      return NextResponse.json(
-        { error: 'अपर्याप्त शॉपिंग वॉलेट बैलेंस (Insufficient Shopping Balance).' },
-        { status: 400 }
-      );
+    if (!wallet) {
+      return NextResponse.json({ error: 'वॉलेट नहीं मिला।' }, { status: 400 });
     }
 
-    const debitedWallet = await prisma.$transaction(async (tx) => {
+    const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+    let deductFromShopping = 0;
+    let deductFromMain = 0;
+
+    if (sourceMode === 'MAIN') {
+      if (wallet.mainBalance < amount) {
+        return NextResponse.json(
+          { error: 'अपर्याप्त मेन वॉलेट बैलेंस (Insufficient Main Wallet Balance).' },
+          { status: 400 }
+        );
+      }
+      deductFromMain = amount;
+    } else if (sourceMode === 'SHOPPING') {
+      if (wallet.shoppingBalance < amount) {
+        return NextResponse.json(
+          { error: 'अपर्याप्त कैशबैक वॉलेट बैलेंस (Insufficient Cashback Wallet Balance).' },
+          { status: 400 }
+        );
+      }
+      deductFromShopping = amount;
+    } else {
+      const totalAvailable = round2((wallet.shoppingBalance || 0) + (wallet.mainBalance || 0));
+      if (totalAvailable < amount) {
+        return NextResponse.json(
+          { error: 'मेन और कैशबैक दोनों वॉलेट में कुल बैलेंस अपर्याप्त है (Insufficient Combined Balance).' },
+          { status: 400 }
+        );
+      }
+      deductFromShopping = round2(Math.min(wallet.shoppingBalance || 0, amount));
+      deductFromMain = round2(amount - deductFromShopping);
+    }
+
+    await prisma.$transaction(async (tx) => {
       const updated = await tx.wallet.update({
         where: { id: wallet.id },
-        data: { shoppingBalance: { decrement: amount } },
-      });
-
-      await tx.walletTransaction.create({
         data: {
-          walletId: wallet.id,
-          type: 'WALLET_PURCHASE',
-          walletScope: 'SHOPPING',
-          amount: -amount,
-          closingBalance: updated.shoppingBalance,
-          referenceId: orderId,
-          remarks: `${operatorName} Recharge (${cleanNumber})`,
+          ...(deductFromShopping > 0 ? { shoppingBalance: { decrement: deductFromShopping } } : {}),
+          ...(deductFromMain > 0 ? { mainBalance: { decrement: deductFromMain } } : {}),
         },
       });
 
-      return updated;
+      if (deductFromShopping > 0) {
+        await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.id,
+            type: 'WALLET_PURCHASE',
+            walletScope: 'SHOPPING',
+            amount: -deductFromShopping,
+            closingBalance: updated.shoppingBalance,
+            referenceId: orderId,
+            remarks: `${operatorName} Recharge (${cleanNumber}) [Cashback Wallet]`,
+          },
+        });
+      }
+
+      if (deductFromMain > 0) {
+        await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.id,
+            type: 'WALLET_PURCHASE',
+            walletScope: 'MAIN',
+            amount: -deductFromMain,
+            closingBalance: updated.mainBalance,
+            referenceId: orderId,
+            remarks: `${operatorName} Recharge (${cleanNumber}) [Main Wallet]`,
+          },
+        });
+      }
     });
 
     // 2. Call KwikAPI
@@ -88,25 +148,44 @@ export async function POST(req: NextRequest) {
       stateCode: stateCode ? String(stateCode).trim() : undefined,
     });
 
-    // 3. Handle FAILED -> Refund shoppingBalance
+    // 3. Handle FAILED -> Refund exact deducted wallet(s)
     if (kwikResult.status === 'FAILED') {
       await prisma.$transaction(async (tx) => {
         const refunded = await tx.wallet.update({
           where: { id: wallet.id },
-          data: { shoppingBalance: { increment: amount } },
-        });
-
-        await tx.walletTransaction.create({
           data: {
-            walletId: wallet.id,
-            type: 'SYSTEM_CREDIT',
-            walletScope: 'SHOPPING',
-            amount: amount,
-            closingBalance: refunded.shoppingBalance,
-            referenceId: orderId,
-            remarks: `Refund for failed ${operatorName} recharge (${cleanNumber})`,
+            ...(deductFromShopping > 0 ? { shoppingBalance: { increment: deductFromShopping } } : {}),
+            ...(deductFromMain > 0 ? { mainBalance: { increment: deductFromMain } } : {}),
           },
         });
+
+        if (deductFromShopping > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: wallet.id,
+              type: 'SYSTEM_CREDIT',
+              walletScope: 'SHOPPING',
+              amount: deductFromShopping,
+              closingBalance: refunded.shoppingBalance,
+              referenceId: orderId,
+              remarks: `Refund for failed ${operatorName} recharge (${cleanNumber}) [Cashback Wallet]`,
+            },
+          });
+        }
+
+        if (deductFromMain > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: wallet.id,
+              type: 'SYSTEM_CREDIT',
+              walletScope: 'MAIN',
+              amount: deductFromMain,
+              closingBalance: refunded.mainBalance,
+              referenceId: orderId,
+              remarks: `Refund for failed ${operatorName} recharge (${cleanNumber}) [Main Wallet]`,
+            },
+          });
+        }
 
         await tx.utilityRecharge.create({
           data: {

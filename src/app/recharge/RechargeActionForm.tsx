@@ -39,11 +39,15 @@ interface ROfferItem {
 interface RechargeActionFormProps {
   initialServiceType?: 'MOBILE_RECHARGE' | 'DTH_RECHARGE';
   rechargeConfig?: RechargeCommissionConfig;
+  mainBalance?: number;
+  shoppingBalance?: number;
 }
 
 export default function RechargeActionForm({
   initialServiceType = 'MOBILE_RECHARGE',
   rechargeConfig = DEFAULT_RECHARGE_COMMISSION_CONFIG,
+  mainBalance = 0,
+  shoppingBalance = 0,
 }: RechargeActionFormProps) {
   const [serviceType, setServiceType] = useState<'MOBILE_RECHARGE' | 'DTH_RECHARGE'>(initialServiceType);
   const [operatorName, setOperatorName] = useState(
@@ -51,6 +55,7 @@ export default function RechargeActionForm({
   );
   const [targetNumber, setTargetNumber] = useState('');
   const [rechargeAmount, setRechargeAmount] = useState('299');
+  const [walletSource, setWalletSource] = useState<'BOTH' | 'MAIN' | 'SHOPPING'>('BOTH');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -230,6 +235,7 @@ export default function RechargeActionForm({
           operatorName,
           targetNumber,
           rechargeAmount: numAmount,
+          walletSource,
           stateCode: detectedCircleCode || undefined,
           circleName: detectedCircleName || undefined,
           detectedOpid: detectedOpid || undefined,
@@ -240,9 +246,9 @@ export default function RechargeActionForm({
       if (!res.ok) throw new Error(data.error || 'रिचार्ज विफल रहा');
 
       if (data.status === 'PENDING') {
-        setSuccess('रिचार्ज प्रोसेसिंग (PENDING) में है। कन्फर्म होते ही 2.50% कैशबैक वॉलेट में क्रेडिट हो जाएगा।');
+        setSuccess('रिचार्ज प्रोसेसिंग (PENDING) में है। कन्फर्म होते ही सेल्फ व 20-लेवल टीम कैशबैक मेन वॉलेट में क्रेडिट हो जाएगा।');
       } else {
-        setSuccess(`रिचार्ज सफल! ₹${data.cashback} कैशबैक आपके शॉपिंग वॉलेट में क्रेडिट कर दिया गया है।`);
+        setSuccess(`रिचार्ज सफल! ₹${data.cashback} सेल्फ कैशबैक आपके मेन इनकम वॉलेट में क्रेडिट कर दिया गया है।`);
       }
       setTargetNumber('');
       setDetectedCircleCode(null);
@@ -544,6 +550,59 @@ export default function RechargeActionForm({
         </div>
       )}
 
+      {/* Wallet Payment Source Selector */}
+      <div>
+        <label className="block text-xs font-bold text-slate-700 mb-2">
+          भुगतान वॉलेट चुनें (Pay Using Wallet) *
+        </label>
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => setWalletSource('BOTH')}
+            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+              walletSource === 'BOTH'
+                ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
+                : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
+            }`}
+          >
+            <div className="text-[10px] font-black text-[#144732]">दोनों वॉलेट (Auto)</div>
+            <div className="text-xs font-black text-slate-900 mt-0.5">
+              ₹{(mainBalance + shoppingBalance).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setWalletSource('MAIN')}
+            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+              walletSource === 'MAIN'
+                ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
+                : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
+            }`}
+          >
+            <div className="text-[10px] font-black text-slate-700">Main Wallet</div>
+            <div className="text-xs font-black text-slate-900 mt-0.5">
+              ₹{mainBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setWalletSource('SHOPPING')}
+            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+              walletSource === 'SHOPPING'
+                ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
+                : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
+            }`}
+          >
+            <div className="text-[10px] font-black text-[#92580a]">Cashback Wallet</div>
+            <div className="text-xs font-black text-slate-900 mt-0.5">
+              ₹{shoppingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+          </button>
+        </div>
+      </div>
+
       {/* Instant Self Cashback Summary Banner */}
       {numAmount > 0 && (
         <div className="p-4 rounded-2xl bg-[#eaf5ed] border border-[#144732]/20 flex items-center justify-between text-xs">
@@ -552,7 +611,7 @@ export default function RechargeActionForm({
               {effectiveSelfPct}% इंस्टेंट सेल्फ कैशबैक अर्न:
             </div>
             <div className="text-[11px] text-slate-500">
-              तुरंत आपके शॉपिंग वॉलेट में क्रेडिट होगा (+20 लेवल टीम इनकम)
+              तुरंत आपके मेन इनकम वॉलेट में क्रेडिट होगा (+20 लेवल टीम इनकम)
             </div>
           </div>
           <div className="text-xl font-black text-[#144732]">+₹{cashback}</div>
