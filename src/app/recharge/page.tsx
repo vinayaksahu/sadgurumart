@@ -6,6 +6,8 @@ import { getEffectiveMemberAuth } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { Smartphone, Tv, ArrowLeft, Sparkles, ShieldCheck, Zap, Clock, Lock } from 'lucide-react';
+import { getSystemSettings } from '@/lib/settings';
+import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
 import RechargeActionForm from './RechargeActionForm';
 
 interface RechargePageProps {
@@ -21,7 +23,7 @@ export default async function RechargePage(props: RechargePageProps) {
     redirect('/login');
   }
 
-  const [user, recharges] = await Promise.all([
+  const [user, recharges, settings] = await Promise.all([
     prisma.user.findUnique({
       where: { id: auth.userId },
       include: { wallet: true },
@@ -31,9 +33,12 @@ export default async function RechargePage(props: RechargePageProps) {
       take: 10,
       orderBy: { createdAt: 'desc' },
     }),
+    getSystemSettings(),
   ]);
 
   if (!user) redirect('/login');
+
+  const rechargeConfig = normalizeRechargeConfig((settings as any)?.rechargeCommissionConfig);
 
   return (
     <div className="min-h-screen bg-[#f8f6f0] text-[#1f2937] font-sans flex flex-col">
@@ -69,7 +74,7 @@ export default async function RechargePage(props: RechargePageProps) {
         {/* Recharge Form & Offer Banner */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-7 bg-white border border-[#e8e3d5] rounded-3xl p-6 sm:p-8 shadow-sm">
-            <RechargeActionForm />
+            <RechargeActionForm rechargeConfig={rechargeConfig} />
           </div>
 
           {/* Right: Cash Back Benefits Banner */}

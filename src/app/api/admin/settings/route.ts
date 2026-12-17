@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { verifyAdminToken, verifySuperToken } from '@/lib/auth/jwt';
 import { getSystemSettings, invalidateSettingsCache } from '@/lib/settings';
 import { ensureGoogleDriveUrl } from '@/lib/googleDriveUpload';
+import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
 
 function authenticateAdmin(req: NextRequest) {
   const adminToken = req.cookies.get('sgm_admin_token')?.value;
@@ -67,6 +68,10 @@ export async function POST(req: NextRequest) {
         minWithdrawalAmount: parseFloat(body.minWithdrawalAmount) ?? current.minWithdrawalAmount,
         p2pTransferFeePercent: parseFloat(body.p2pTransferFeePercent) ?? current.p2pTransferFeePercent,
         rechargeCashbackPercent: parseFloat(body.rechargeCashbackPercent) ?? current.rechargeCashbackPercent,
+        rechargeCommissionConfig:
+          body.rechargeCommissionConfig !== undefined
+            ? (normalizeRechargeConfig(body.rechargeCommissionConfig) as any)
+            : (current as any).rechargeCommissionConfig,
         leadershipCTOPercent: parseFloat(body.leadershipCTOPercent) ?? current.leadershipCTOPercent,
         companyCTOPercent: parseFloat(body.companyCTOPercent) ?? current.companyCTOPercent,
         autoPoolEnabled: Boolean(body.autoPoolEnabled),

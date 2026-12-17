@@ -15,6 +15,12 @@ import {
   X,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import {
+  DEFAULT_RECHARGE_COMMISSION_CONFIG,
+  RechargeCommissionConfig,
+  calculateRechargeIncomeSplit,
+  resolveOperatorRule,
+} from '@/lib/rechargeConfig';
 
 interface PlanItem {
   Type?: string;
@@ -32,9 +38,13 @@ interface ROfferItem {
 
 interface RechargeActionFormProps {
   initialServiceType?: 'MOBILE_RECHARGE' | 'DTH_RECHARGE';
+  rechargeConfig?: RechargeCommissionConfig;
 }
 
-export default function RechargeActionForm({ initialServiceType = 'MOBILE_RECHARGE' }: RechargeActionFormProps) {
+export default function RechargeActionForm({
+  initialServiceType = 'MOBILE_RECHARGE',
+  rechargeConfig = DEFAULT_RECHARGE_COMMISSION_CONFIG,
+}: RechargeActionFormProps) {
   const [serviceType, setServiceType] = useState<'MOBILE_RECHARGE' | 'DTH_RECHARGE'>(initialServiceType);
   const [operatorName, setOperatorName] = useState(
     initialServiceType === 'DTH_RECHARGE' ? 'Tata Play' : 'Jio'
@@ -70,7 +80,13 @@ export default function RechargeActionForm({ initialServiceType = 'MOBILE_RECHAR
   const dthOperators = ['Tata Play', 'Dish TV', 'Airtel Digital TV', 'Sun Direct', 'D2H'];
 
   const numAmount = parseFloat(rechargeAmount) || 0;
-  const cashback = parseFloat((numAmount * 0.025).toFixed(2));
+  const activeOpid = rechargeConfig.activeOpids[operatorName] || detectedOpid || '8';
+  const activeRule = resolveOperatorRule(rechargeConfig, activeOpid);
+  const splitPreview = calculateRechargeIncomeSplit(numAmount, activeRule);
+  const cashback = splitPreview.selfCashback;
+  const effectiveSelfPct = activeRule
+    ? Math.round(((activeRule.commissionPercent * activeRule.selfPercent) / 100) * 100) / 100
+    : 2.5;
   const isROfferSupported =
     serviceType === 'MOBILE_RECHARGE' &&
     (operatorName === 'Airtel' || operatorName === 'Vi (Vodafone Idea)');
@@ -528,12 +544,16 @@ export default function RechargeActionForm({ initialServiceType = 'MOBILE_RECHAR
         </div>
       )}
 
-      {/* Instant 2.5% Cashback Summary Banner */}
+      {/* Instant Self Cashback Summary Banner */}
       {numAmount > 0 && (
         <div className="p-4 rounded-2xl bg-[#eaf5ed] border border-[#144732]/20 flex items-center justify-between text-xs">
           <div>
-            <div className="font-bold text-[#144732]">2.50% इंस्टेंट कैशबैक अर्न:</div>
-            <div className="text-[11px] text-slate-500">तुरंत आपके शॉपिंग वॉलेट में क्रेडिट होगा</div>
+            <div className="font-bold text-[#144732]">
+              {effectiveSelfPct}% इंस्टेंट सेल्फ कैशबैक अर्न:
+            </div>
+            <div className="text-[11px] text-slate-500">
+              तुरंत आपके शॉपिंग वॉलेट में क्रेडिट होगा (+20 लेवल टीम इनकम)
+            </div>
           </div>
           <div className="text-xl font-black text-[#144732]">+₹{cashback}</div>
         </div>

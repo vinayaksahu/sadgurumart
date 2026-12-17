@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import AdminNoticeBanner from '@/components/AdminNoticeBanner';
 import AdminPopupModal from '@/components/AdminPopupModal';
+import RechargeCommissionTab from './RechargeCommissionTab';
 
 interface Props {
   initialSettings: any;
@@ -44,14 +45,14 @@ interface Props {
 export default function AdminSettingsView({ initialSettings, isSuperAdmin }: Props) {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<'plan' | 'shipping' | 'backup' | 'notice' | 'popup' | 'general' | 'drive'>(
-    (tabParam && ['plan', 'shipping', 'backup', 'notice', 'popup', 'general', 'drive'].includes(tabParam) && !(tabParam === 'drive' && !isSuperAdmin)) 
+  const [activeTab, setActiveTab] = useState<'plan' | 'recharge' | 'shipping' | 'backup' | 'notice' | 'popup' | 'general' | 'drive'>(
+    (tabParam && ['plan', 'recharge', 'shipping', 'backup', 'notice', 'popup', 'general', 'drive'].includes(tabParam) && !(tabParam === 'drive' && !isSuperAdmin)) 
       ? (tabParam as any) 
       : 'plan'
   );
 
   useEffect(() => {
-    if (tabParam && ['plan', 'shipping', 'backup', 'notice', 'popup', 'general', 'drive'].includes(tabParam)) {
+    if (tabParam && ['plan', 'recharge', 'shipping', 'backup', 'notice', 'popup', 'general', 'drive'].includes(tabParam)) {
       if (tabParam === 'drive' && !isSuperAdmin) {
         setActiveTab('plan');
       } else {
@@ -174,6 +175,7 @@ export default function AdminSettingsView({ initialSettings, isSuperAdmin }: Pro
 
   const tabs = [
     { id: 'plan', label: '🎯 Plan Modify (प्लान)', desc: 'PV, Matching %, Deductions' },
+    { id: 'recharge', label: '⚡ Recharge (रिचार्ज)', desc: 'Commission, 20-Level & Routes' },
     { id: 'shipping', label: '🚚 Shiprocket (डिलीवरी)', desc: 'Couriers, Pincodes & Pickups' },
     ...(isSuperAdmin ? [{ id: 'drive', label: '📁 Google Drive (ऑटो-अपलोड)', desc: 'Product & Member KYC Drive Sync' }] : []),
     { id: 'backup', label: '💾 Data Backup (डेटा बैकअप)', desc: '1-Click JSON & CSV Exports' },
@@ -242,7 +244,7 @@ export default function AdminSettingsView({ initialSettings, isSuperAdmin }: Pro
       )}
 
       {/* Tab Navigation Pill Bar */}
-      <div className={`grid grid-cols-2 sm:grid-cols-3 ${isSuperAdmin ? 'lg:grid-cols-7' : 'lg:grid-cols-6'} gap-2 sm:gap-3 bg-white/70 p-2 rounded-2xl border border-black/10 shadow-xs`}>
+      <div className={`grid grid-cols-2 sm:grid-cols-3 ${isSuperAdmin ? 'lg:grid-cols-8' : 'lg:grid-cols-7'} gap-2 sm:gap-3 bg-white/70 p-2 rounded-2xl border border-black/10 shadow-xs`}>
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -265,6 +267,18 @@ export default function AdminSettingsView({ initialSettings, isSuperAdmin }: Pro
           );
         })}
       </div>
+
+      {/* ======================================================== */}
+      {/* TAB 1B: RECHARGE COMMISSION & OPERATOR SWITCHER */}
+      {/* ======================================================== */}
+      {activeTab === 'recharge' && (
+        <RechargeCommissionTab
+          value={formData.rechargeCommissionConfig}
+          onChange={(nextConfig) =>
+            setFormData((prev: any) => ({ ...prev, rechargeCommissionConfig: nextConfig }))
+          }
+        />
+      )}
 
       {/* ======================================================== */}
       {/* TAB 1: PLAN MODIFY (प्लान संशोधन) */}

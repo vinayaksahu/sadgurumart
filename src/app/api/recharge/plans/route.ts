@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEffectiveMemberAuth } from '@/lib/auth/session';
 import { fetchKwikApiPlans, getKwikApiOpid } from '@/lib/kwikapi';
+import { getSystemSettings } from '@/lib/settings';
+import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,7 +14,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const serviceType = body?.serviceType;
     const operatorName = String(body?.operatorName || '');
-    const opid = body?.opid ? String(body.opid).trim() : getKwikApiOpid(operatorName);
+    const settings = await getSystemSettings();
+    const rechargeConfig = normalizeRechargeConfig((settings as any)?.rechargeCommissionConfig);
+    const opid =
+      rechargeConfig.activeOpids[operatorName] ||
+      (body?.opid ? String(body.opid).trim() : getKwikApiOpid(operatorName));
     const stateCode = body?.stateCode ? String(body.stateCode).trim() : '1';
 
     if (serviceType !== 'MOBILE_RECHARGE' && serviceType !== 'DTH_RECHARGE') {

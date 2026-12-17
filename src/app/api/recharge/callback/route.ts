@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { checkKwikApiStatus, isKwikApiTestMode } from '@/lib/kwikapi';
+import { checkKwikApiStatus, getKwikApiOpid, isKwikApiTestMode } from '@/lib/kwikapi';
+import { getSystemSettings } from '@/lib/settings';
+import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
+import { distributeRechargeCashback } from '@/lib/mlm/rechargeCashbackEngine';
 
 /**
  * KwikAPI Webhook / Callback Handler
@@ -116,29 +119,27 @@ export async function GET(req: NextRequest) {
     }
 
     // verifiedStatus === 'SUCCESS'
-    const cashback = parseFloat((recharge.rechargeAmount * 0.025).toFixed(2));
-    await prisma.$transaction(async (tx) => {
-      if (cashback > 0) {
-        const credited = await tx.wallet.update({
-          where: { id: wallet.id },
-          data: { shoppingBalance: { increment: cashback } },
-        });
+    const settings = await getSystemSettings();
+    const rechargeConfig = normalizeRechargeConfig((settings as any)?.rechargeCommissionConfig);
+    const opid =
+      rechargeConfig.activeOpids[recharge.operatorName] ||
+      getKwikApiOpid(recharge.operatorName) ||
+      '8';
 
-        await tx.walletTransaction.create({
-          data: {
-            walletId: wallet.id,
-            type:
-              recharge.serviceType === 'MOBILE_RECHARGE'
-                ? 'MOBILE_RECHARGE_CASHBACK'
-                : 'DTH_RECHARGE_CASHBACK',
-            walletScope: 'SHOPPING',
-            amount: cashback,
-            closingBalance: credited.shoppingBalance,
-            referenceId: clientId,
-            remarks: `2.50% Cashback on ${recharge.operatorName} recharge (${recharge.targetNumber})`,
-          },
-        });
-      }
+    let cashback = 0;
+    await prisma.$transaction(async (tx) => {
+      const distResult = await distributeRechargeCashback({
+        tx,
+        userId: recharge.userId,
+        walletId: wallet.id,
+        serviceType: recharge.serviceType as 'MOBILE_RECHARGE' | 'DTH_RECHARGE',
+        operatorName: recharge.operatorName,
+        opid,
+        targetNumber: recharge.targetNumber,
+        rechargeAmount: recharge.rechargeAmount,
+        orderId: clientId,
+      });
+      cashback = distResult.selfCashback;
 
       await tx.utilityRecharge.update({
         where: { id: recharge.id },

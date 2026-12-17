@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEffectiveMemberAuth } from '@/lib/auth/session';
 import { fetchKwikApiROffers, getKwikApiOpid } from '@/lib/kwikapi';
+import { getSystemSettings } from '@/lib/settings';
+import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
 
 const AIRTEL_OPIDS = new Set(['1', '177', '193', '284']);
 const VI_OPIDS = new Set(['3', '21', '178', '285']);
@@ -14,7 +16,11 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const operatorName = String(body?.operatorName || '');
-    const opid = body?.opid ? String(body.opid).trim() : getKwikApiOpid(operatorName);
+    const settings = await getSystemSettings();
+    const rechargeConfig = normalizeRechargeConfig((settings as any)?.rechargeCommissionConfig);
+    const opid =
+      rechargeConfig.activeOpids[operatorName] ||
+      (body?.opid ? String(body.opid).trim() : getKwikApiOpid(operatorName));
     const mobile = String(body?.mobile || '').replace(/\D/g, '');
 
     if (!/^[6-9]\d{9}$/.test(mobile)) {

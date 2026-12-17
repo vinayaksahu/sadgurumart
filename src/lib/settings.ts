@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { DEFAULT_RECHARGE_COMMISSION_CONFIG } from '@/lib/rechargeConfig';
 
 export const DEFAULT_SYSTEM_SETTINGS = {
   id: 'default_setting',
@@ -19,6 +20,7 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   autoPoolEnabled: true,
   activationCashbackPercent: 100,
   repurchaseWalletUsagePercent: 5,
+  rechargeCommissionConfig: DEFAULT_RECHARGE_COMMISSION_CONFIG as any,
   closingMode: 'INSTANT', // 'INSTANT' or 'MIDNIGHT_12AM'
   autoClosingTime: '12:00 AM IST',
   lastClosingAt: null as Date | null,

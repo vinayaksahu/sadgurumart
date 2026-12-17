@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getEffectiveMemberAuth } from '@/lib/auth/session';
 import { executeKwikApiRecharge, getKwikApiOpid } from '@/lib/kwikapi';
+import { getSystemSettings } from '@/lib/settings';
+import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
+import { distributeRechargeCashback } from '@/lib/mlm/rechargeCashbackEngine';
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,7 +20,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid service type.' }, { status: 400 });
     }
 
-    const opid = detectedOpid ? String(detectedOpid).trim() : getKwikApiOpid(String(operatorName || ''));
+    const settings = await getSystemSettings();
+    const rechargeConfig = normalizeRechargeConfig((settings as any)?.rechargeCommissionConfig);
+    const configuredOpid = rechargeConfig.activeOpids[String(operatorName || '')];
+    const opid = configuredOpid || (detectedOpid ? String(detectedOpid).trim() : getKwikApiOpid(String(operatorName || '')));
     if (!opid) {
       return NextResponse.json({ error: 'Unsupported operator selected.' }, { status: 400 });
     }
@@ -38,7 +44,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cashback = parseFloat((amount * 0.025).toFixed(2));
     const orderId = `SGM${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
 
     // 1. Verify wallet balance and deduct atomically before calling KwikAPI
@@ -124,28 +129,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Handle SUCCESS / PENDING -> Record recharge & credit 2.50% cashback on SUCCESS
+    // 4. Handle SUCCESS / PENDING -> Record recharge & distribute Self + 20-Level Team Cashback on SUCCESS
+    let selfCashbackEarned = 0;
     const rechargeRecord = await prisma.$transaction(async (tx) => {
-      let closingBalance = debitedWallet.shoppingBalance;
-
-      if (kwikResult.status === 'SUCCESS' && cashback > 0) {
-        const credited = await tx.wallet.update({
-          where: { id: wallet.id },
-          data: { shoppingBalance: { increment: cashback } },
+      if (kwikResult.status === 'SUCCESS') {
+        const distResult = await distributeRechargeCashback({
+          tx,
+          userId: auth.userId,
+          walletId: wallet.id,
+          serviceType,
+          operatorName,
+          opid,
+          targetNumber: cleanNumber,
+          rechargeAmount: amount,
+          orderId,
         });
-        closingBalance = credited.shoppingBalance;
-
-        await tx.walletTransaction.create({
-          data: {
-            walletId: wallet.id,
-            type: serviceType === 'MOBILE_RECHARGE' ? 'MOBILE_RECHARGE_CASHBACK' : 'DTH_RECHARGE_CASHBACK',
-            walletScope: 'SHOPPING',
-            amount: cashback,
-            closingBalance,
-            referenceId: orderId,
-            remarks: `2.50% Cashback on ${operatorName} recharge (${cleanNumber})`,
-          },
-        });
+        selfCashbackEarned = distResult.selfCashback;
       }
 
       return tx.utilityRecharge.create({
@@ -156,7 +155,7 @@ export async function POST(req: NextRequest) {
           circleOrRegion: circleName ? String(circleName) : null,
           targetNumber: cleanNumber,
           rechargeAmount: amount,
-          cashbackEarned: kwikResult.status === 'SUCCESS' ? cashback : 0,
+          cashbackEarned: selfCashbackEarned,
           status: kwikResult.status,
           operatorTxId: kwikResult.operatorTxId || orderId,
         },
