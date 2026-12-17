@@ -6,6 +6,7 @@ import { getEffectiveMemberAuth } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { Smartphone, Tv, ArrowLeft, Sparkles, ShieldCheck, Zap, Clock, Lock } from 'lucide-react';
+import { isKwikApiTestMode } from '@/lib/kwikapi';
 import RechargeActionForm from './RechargeActionForm';
 
 interface RechargePageProps {
@@ -35,6 +36,8 @@ export default async function RechargePage(props: RechargePageProps) {
 
   if (!user) redirect('/login');
 
+  const isTestMode = isKwikApiTestMode();
+
   return (
     <div className="min-h-screen bg-[#f8f6f0] text-[#1f2937] font-sans flex flex-col">
       {auth.isAdminActive && (
@@ -53,7 +56,7 @@ export default async function RechargePage(props: RechargePageProps) {
                 यूटिलिटी रिचार्ज एवं 2.50% कैशबैक पोर्टल
               </h1>
               <span className="px-3 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-xs">
-                KwikAPI Testing Ready
+                {isTestMode ? 'KwikAPI Testing Ready' : 'KwikAPI Live'}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-1">
@@ -77,14 +80,18 @@ export default async function RechargePage(props: RechargePageProps) {
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base font-black text-emerald-950">
-                KwikAPI रिचार्ज गेटवे टेस्टिंग के लिए तैयार है!
+                {isTestMode
+                  ? 'KwikAPI रिचार्ज गेटवे टेस्टिंग के लिए तैयार है!'
+                  : 'KwikAPI लाइव रिचार्ज गेटवे सक्रिय है!'}
               </h2>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-200 text-emerald-900">
-                Testing Active
+                {isTestMode ? 'Testing Active' : 'Live Active'}
               </span>
             </div>
             <p className="text-xs text-emerald-900/80 mt-1 leading-relaxed font-medium">
-              अब आप मोबाइल व डीटीएच रिचार्ज का टेस्ट कर सकते हैं। सफल रिचार्ज पर 2.50% कैशबैक सीधे आपके शॉपिंग वॉलेट में क्रेडिट होगा। (फेलियर टेस्ट करने के लिए 0000 पर समाप्त होने वाला नंबर उपयोग करें।)
+              {isTestMode
+                ? 'अब आप मोबाइल व डीटीएच रिचार्ज का टेस्ट कर सकते हैं। सफल रिचार्ज पर 2.50% कैशबैक सीधे आपके शॉपिंग वॉलेट में क्रेडिट होगा। (फेलियर टेस्ट करने के लिए 0000 पर समाप्त होने वाला नंबर उपयोग करें।)'
+                : 'मोबाइल व डीटीएच रिचार्ज 24×7 लाइव है। सफल रिचार्ज पर 2.50% कैशबैक तुरंत आपके शॉपिंग वॉलेट में क्रेडिट होगा।'}
             </p>
           </div>
         </div>
@@ -159,7 +166,15 @@ export default async function RechargePage(props: RechargePageProps) {
                         +₹{rc.cashbackEarned.toFixed(2)} (2.5%)
                       </td>
                       <td className="py-3 px-3">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            rc.status === 'SUCCESS'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : rc.status === 'FAILED'
+                                ? 'bg-red-100 text-red-800'
+                                : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
                           {rc.status}
                         </span>
                       </td>

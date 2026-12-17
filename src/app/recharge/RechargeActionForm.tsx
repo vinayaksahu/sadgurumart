@@ -48,7 +48,11 @@ export default function RechargeActionForm() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'रिचार्ज विफल रहा');
 
-      setSuccess(`रिचार्ज सफल! ₹${data.cashback} कैशबैक आपके शॉपिंग वॉलेट में क्रेडिट कर दिया गया है।`);
+      if (data.status === 'PENDING') {
+        setSuccess('रिचार्ज प्रोसेसिंग (PENDING) में है। कन्फर्म होते ही 2.50% कैशबैक वॉलेट में क्रेडिट हो जाएगा।');
+      } else {
+        setSuccess(`रिचार्ज सफल! ₹${data.cashback} कैशबैक आपके शॉपिंग वॉलेट में क्रेडिट कर दिया गया है।`);
+      }
       setTargetNumber('');
       router.refresh();
     } catch (err: any) {
