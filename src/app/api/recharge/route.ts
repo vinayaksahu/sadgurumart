@@ -25,10 +25,7 @@ export async function POST(req: NextRequest) {
       walletSource,
     } = body ?? {};
 
-    const sourceMode: 'MAIN' | 'SHOPPING' | 'BOTH' =
-      walletSource === 'MAIN' || walletSource === 'SHOPPING' || walletSource === 'BOTH'
-        ? walletSource
-        : 'BOTH';
+    const sourceMode: 'MAIN' | 'BOTH' = walletSource === 'MAIN' ? 'MAIN' : 'BOTH';
 
     if (serviceType !== 'MOBILE_RECHARGE' && serviceType !== 'DTH_RECHARGE') {
       return NextResponse.json({ error: 'Invalid service type.' }, { status: 400 });
@@ -70,6 +67,7 @@ export async function POST(req: NextRequest) {
     }
 
     const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+    const maxCashbackUsagePct = Number((settings as any)?.repurchaseWalletUsagePercent ?? 5);
     let deductFromShopping = 0;
     let deductFromMain = 0;
 
@@ -81,24 +79,19 @@ export async function POST(req: NextRequest) {
         );
       }
       deductFromMain = amount;
-    } else if (sourceMode === 'SHOPPING') {
-      if (wallet.shoppingBalance < amount) {
-        return NextResponse.json(
-          { error: 'अपर्याप्त कैशबैक वॉलेट बैलेंस (Insufficient Cashback Wallet Balance).' },
-          { status: 400 }
-        );
-      }
-      deductFromShopping = amount;
     } else {
-      const totalAvailable = round2((wallet.shoppingBalance || 0) + (wallet.mainBalance || 0));
-      if (totalAvailable < amount) {
+      const maxUsableFromCashback = round2((amount * maxCashbackUsagePct) / 100);
+      deductFromShopping = round2(Math.min(wallet.shoppingBalance || 0, maxUsableFromCashback));
+      deductFromMain = round2(amount - deductFromShopping);
+
+      if ((wallet.mainBalance || 0) < deductFromMain) {
         return NextResponse.json(
-          { error: 'मेन और कैशबैक दोनों वॉलेट में कुल बैलेंस अपर्याप्त है (Insufficient Combined Balance).' },
+          {
+            error: `मेन वॉलेट में कम से कम ₹${deductFromMain.toFixed(2)} बैलेंस होना आवश्यक है। (*Cashback Wallet से रिचार्ज राशि का अधिकतम ${maxCashbackUsagePct}% ही उपयोग होता है।)`,
+          },
           { status: 400 }
         );
       }
-      deductFromShopping = round2(Math.min(wallet.shoppingBalance || 0, amount));
-      deductFromMain = round2(amount - deductFromShopping);
     }
 
     await prisma.$transaction(async (tx) => {

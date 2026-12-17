@@ -55,7 +55,7 @@ export default function RechargeActionForm({
   );
   const [targetNumber, setTargetNumber] = useState('');
   const [rechargeAmount, setRechargeAmount] = useState('299');
-  const [walletSource, setWalletSource] = useState<'BOTH' | 'MAIN' | 'SHOPPING'>('BOTH');
+  const [walletSource, setWalletSource] = useState<'BOTH' | 'MAIN'>('BOTH');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -551,55 +551,54 @@ export default function RechargeActionForm({
       )}
 
       {/* Wallet Payment Source Selector */}
-      <div>
-        <label className="block text-xs font-bold text-slate-700 mb-2">
+      <div className="space-y-2">
+        <label className="block text-xs font-bold text-slate-700">
           भुगतान वॉलेट चुनें (Pay Using Wallet) *
         </label>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => setWalletSource('BOTH')}
-            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
               walletSource === 'BOTH'
                 ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
                 : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
             }`}
           >
-            <div className="text-[10px] font-black text-[#144732]">दोनों वॉलेट (Auto)</div>
-            <div className="text-xs font-black text-slate-900 mt-0.5">
-              ₹{(mainBalance + shoppingBalance).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <div className="text-[11px] font-black text-[#144732]">
+              Main + Cashback (5% Cashback)
+            </div>
+            <div className="text-xs font-bold text-slate-800 mt-1">
+              Main: ₹{mainBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {' • '}
+              CB: ₹{shoppingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => setWalletSource('MAIN')}
-            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
               walletSource === 'MAIN'
                 ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
                 : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
             }`}
           >
-            <div className="text-[10px] font-black text-slate-700">Main Wallet</div>
-            <div className="text-xs font-black text-slate-900 mt-0.5">
+            <div className="text-[11px] font-black text-slate-700">केवल Main Wallet (100%)</div>
+            <div className="text-xs font-bold text-slate-900 mt-1">
               ₹{mainBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </button>
+        </div>
 
-          <button
-            type="button"
-            onClick={() => setWalletSource('SHOPPING')}
-            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-              walletSource === 'SHOPPING'
-                ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
-                : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
-            }`}
-          >
-            <div className="text-[10px] font-black text-[#92580a]">Cashback Wallet</div>
-            <div className="text-xs font-black text-slate-900 mt-0.5">
-              ₹{shoppingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
-          </button>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] font-bold text-amber-800 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2">
+          <span>*Cashback Wallet balance से 5% ही उपयोग होता है</span>
+          {numAmount > 0 && walletSource === 'BOTH' && (
+            <span className="text-slate-700 font-semibold">
+              (Cashback: ₹{Math.min(shoppingBalance, Math.round(numAmount * 5) / 100).toFixed(2)} + Main: ₹
+              {(numAmount - Math.min(shoppingBalance, Math.round(numAmount * 5) / 100)).toFixed(2)})
+            </span>
+          )}
         </div>
       </div>
 
