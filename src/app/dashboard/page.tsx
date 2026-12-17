@@ -543,7 +543,7 @@ export default async function DashboardPage({
               </div>
             </div>
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#92580a]">
-              <Link href="/recharge" className="text-emerald-700 hover:underline">Recharge (Coming Soon) →</Link>
+              <Link href="/recharge" className="text-emerald-700 hover:underline">Recharge (रिचार्ज करें) →</Link>
               <Link href="/store" className="hover:underline">Shop (5% Off) →</Link>
             </div>
           </div>

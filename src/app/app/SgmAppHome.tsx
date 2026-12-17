@@ -249,14 +249,31 @@ export default function SgmAppHome({
                 <h2 className="text-sm font-black text-slate-900">
                   Recharge (रिचार्ज)
                 </h2>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black uppercase">
-                  Coming Soon
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
+                  Live
                 </span>
               </div>
 
               <div className="grid grid-cols-4 gap-2">
                 {rechargeServices.map((srv) => {
                   const Icon = srv.icon;
+                  const isLiveService = srv.name === 'Mobile' || srv.name === 'DTH';
+                  if (isLiveService) {
+                    return (
+                      <Link
+                        key={srv.name}
+                        href="/recharge"
+                        className="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-slate-50 active:scale-95 transition-all cursor-pointer"
+                      >
+                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm ${srv.color}`}>
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <span className="text-[11px] font-bold text-slate-700 text-center leading-tight">
+                          {srv.name}
+                        </span>
+                      </Link>
+                    );
+                  }
                   return (
                     <button
                       key={srv.name}

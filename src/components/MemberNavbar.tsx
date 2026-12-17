@@ -178,7 +178,7 @@ export default function MemberNavbar({ user: initialUser, isAdminActive: initial
         },
         { label: 'My Orders (मेरे ऑर्डर्स)', href: '/orders', icon: ShoppingBag },
         { label: 'Support Ticket (सहायता टिकट)', href: '/support', icon: HelpCircle },
-        { label: 'Utility Recharge (रिचार्ज)', href: '/recharge', icon: Smartphone, badge: 'Coming Soon' },
+        { label: 'Utility Recharge (रिचार्ज)', href: '/recharge', icon: Smartphone },
         { label: 'Shopping Store (स्टोर)', href: '/store', icon: ShoppingBag },
         { label: 'Main Website (वेबसाइट होम)', href: '/', icon: ExternalLink },
       ];
