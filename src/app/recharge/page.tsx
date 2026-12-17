@@ -72,30 +72,6 @@ export default async function RechargePage(props: RechargePageProps) {
           </div>
         </div>
 
-        {/* KwikAPI Testing Mode Notice Banner */}
-        <div className="bg-gradient-to-r from-emerald-500/15 via-emerald-500/5 to-white border-2 border-dashed border-emerald-400 rounded-3xl p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md">
-            <Zap className="w-6 h-6" />
-          </div>
-          <div className="flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-black text-emerald-950">
-                {isTestMode
-                  ? 'KwikAPI रिचार्ज गेटवे टेस्टिंग के लिए तैयार है!'
-                  : 'KwikAPI लाइव रिचार्ज गेटवे सक्रिय है!'}
-              </h2>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-200 text-emerald-900">
-                {isTestMode ? 'Testing Active' : 'Live Active'}
-              </span>
-            </div>
-            <p className="text-xs text-emerald-900/80 mt-1 leading-relaxed font-medium">
-              {isTestMode
-                ? 'अब आप मोबाइल व डीटीएच रिचार्ज का टेस्ट कर सकते हैं। सफल रिचार्ज पर 2.50% कैशबैक सीधे आपके शॉपिंग वॉलेट में क्रेडिट होगा। (फेलियर टेस्ट करने के लिए 0000 पर समाप्त होने वाला नंबर उपयोग करें।)'
-                : 'मोबाइल व डीटीएच रिचार्ज 24×7 लाइव है। सफल रिचार्ज पर 2.50% कैशबैक तुरंत आपके शॉपिंग वॉलेट में क्रेडिट होगा।'}
-            </p>
-          </div>
-        </div>
-
         {/* Recharge Form & Offer Banner */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-7 bg-white border border-[#e8e3d5] rounded-3xl p-6 sm:p-8 shadow-sm">
