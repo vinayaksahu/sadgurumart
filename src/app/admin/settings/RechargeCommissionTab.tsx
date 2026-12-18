@@ -10,7 +10,7 @@ import {
   calculateRechargeIncomeSplit,
   normalizeRechargeConfig,
 } from '@/lib/rechargeConfig';
-import { Smartphone, Tv, RefreshCw, ArrowLeftRight, AlertTriangle } from 'lucide-react';
+import { Smartphone, Tv, RefreshCw, ArrowLeftRight, AlertTriangle, Wallet, Loader2 } from 'lucide-react';
 
 interface Props {
   value: unknown;
@@ -21,6 +21,32 @@ export default function RechargeCommissionTab({ value, onChange }: Props) {
   const [previewAmountInput, setPreviewAmountInput] = useState('100');
   const previewAmount = Math.max(0, parseFloat(previewAmountInput) || 0);
   const config = normalizeRechargeConfig(value);
+
+  const [kwikBalance, setKwikBalance] = useState<{
+    ok: boolean;
+    balance?: number;
+    planCredit?: number;
+    rateLimit?: { limit?: number; used?: number; remaining?: number };
+    fetchedAt?: string;
+    message?: string;
+    error?: string;
+  } | null>(null);
+  const [loadingBalance, setLoadingBalance] = useState(false);
+
+  const handleCheckKwikBalance = async (forceRefresh = true) => {
+    setLoadingBalance(true);
+    try {
+      const res = await fetch(`/api/admin/kwikapi-balance${forceRefresh ? '?refresh=true' : ''}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      setKwikBalance(data);
+    } catch {
+      setKwikBalance({ ok: false, message: 'बैलेंस चेक करने में त्रुटि हुई।' });
+    } finally {
+      setLoadingBalance(false);
+    }
+  };
 
   const mobileOperators = config.operators.filter((o) => o.category === 'MOBILE_PREPAID');
   const dthOperators = config.operators.filter((o) => o.category === 'DTH');
@@ -193,6 +219,64 @@ export default function RechargeCommissionTab({ value, onChange }: Props) {
 
   return (
     <div className="space-y-8">
+      {/* KwikAPI Live Wallet Balance Card */}
+      <div className="bg-white rounded-3xl border border-[#e8e3d5] p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#144732] to-[#0b2b1e] text-[#fef08a] flex items-center justify-center shrink-0 shadow-sm">
+            <Wallet className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm sm:text-base font-black text-[#144732]">
+                KwikAPI लाइव रिचार्ज वॉलेट बैलेंस
+              </h3>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                Max 48 checks/day
+              </span>
+            </div>
+            {kwikBalance?.ok ? (
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                <span className="font-black text-lg text-[#144732]">
+                  ₹{Number(kwikBalance.balance ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+                {kwikBalance.planCredit !== undefined && (
+                  <span className="font-bold text-slate-700">
+                    Plan Credits: <span className="text-[#92580a]">{kwikBalance.planCredit}</span>
+                  </span>
+                )}
+                {kwikBalance.rateLimit?.remaining !== undefined && (
+                  <span className="text-slate-500 font-semibold">
+                    Checks Left Today: {kwikBalance.rateLimit.remaining}/{kwikBalance.rateLimit.limit ?? 48}
+                  </span>
+                )}
+              </div>
+            ) : kwikBalance && !kwikBalance.ok ? (
+              <p className="text-xs font-bold text-red-600 mt-1">
+                {kwikBalance.message || kwikBalance.error || 'बैलेंस लोड नहीं हो सका।'}
+              </p>
+            ) : (
+              <p className="text-xs text-slate-500 mt-1">
+                KwikAPI का लाइव रिचार्ज बैलेंस और Plan Credits देखने के लिए बटन पर क्लिक करें।
+              </p>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handleCheckKwikBalance(true)}
+          disabled={loadingBalance}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#144732] hover:bg-[#0f3626] disabled:opacity-60 text-white text-xs font-black cursor-pointer transition-colors shrink-0 shadow-xs"
+        >
+          {loadingBalance ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <RefreshCw className="w-4 h-4" />
+          )}
+          <span>{loadingBalance ? 'चेक हो रहा है...' : 'बैलेंस चेक / रिफ्रेश करें'}</span>
+        </button>
+      </div>
+
       {/* Header & Reset */}
       <div className="bg-gradient-to-r from-[#144732] to-[#0b2b1e] text-white rounded-3xl p-6 shadow-md border border-[#d4a359]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

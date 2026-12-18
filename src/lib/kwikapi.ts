@@ -250,10 +250,17 @@ export async function checkKwikApiBalance(): Promise<{
   ok: boolean;
   balance?: number;
   planCredit?: number;
+  rateLimit?: { limit?: number; used?: number; remaining?: number };
   message?: string;
 }> {
   if (isKwikApiTestMode()) {
-    return { ok: true, balance: 0, planCredit: 0, message: 'Test mode active' };
+    return {
+      ok: true,
+      balance: 0,
+      planCredit: 0,
+      rateLimit: { limit: 48, used: 0, remaining: 48 },
+      message: 'Test mode active',
+    };
   }
 
   const baseUrl = (process.env.KWIKAPI_BASE_URL || 'https://www.kwikapi.com/api/v2').replace(/\/+$/, '');
@@ -273,12 +280,20 @@ export async function checkKwikApiBalance(): Promise<{
     >;
     const balance = Number(respObj.balance);
     const planCredit = Number(respObj.plan_credit);
+    const rawLimit = (respObj.rate_limit && typeof respObj.rate_limit === 'object'
+      ? respObj.rate_limit
+      : {}) as Record<string, unknown>;
 
     if (Number.isFinite(balance)) {
       return {
         ok: true,
         balance,
         planCredit: Number.isFinite(planCredit) ? planCredit : undefined,
+        rateLimit: {
+          limit: Number.isFinite(Number(rawLimit.limit)) ? Number(rawLimit.limit) : undefined,
+          used: Number.isFinite(Number(rawLimit.used)) ? Number(rawLimit.used) : undefined,
+          remaining: Number.isFinite(Number(rawLimit.remaining)) ? Number(rawLimit.remaining) : undefined,
+        },
         message: String(data.message || 'OK'),
       };
     }
