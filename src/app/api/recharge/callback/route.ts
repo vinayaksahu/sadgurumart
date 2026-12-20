@@ -97,22 +97,26 @@ export async function GET(req: NextRequest) {
         });
 
         let refundShopping = 0;
+        let refundShopWallet = 0;
         let refundMain = 0;
         for (const ptx of purchaseTxs) {
           if (ptx.walletScope === 'MAIN') {
             refundMain += Math.abs(ptx.amount);
+          } else if (ptx.walletScope === 'SHOP_WALLET') {
+            refundShopWallet += Math.abs(ptx.amount);
           } else {
             refundShopping += Math.abs(ptx.amount);
           }
         }
-        if (refundShopping === 0 && refundMain === 0) {
-          refundShopping = recharge.rechargeAmount;
+        if (refundShopping === 0 && refundShopWallet === 0 && refundMain === 0) {
+          refundShopWallet = recharge.rechargeAmount;
         }
 
         const refunded = await tx.wallet.update({
           where: { id: wallet.id },
           data: {
             ...(refundShopping > 0 ? { shoppingBalance: { increment: refundShopping } } : {}),
+            ...(refundShopWallet > 0 ? { shopWalletBalance: { increment: refundShopWallet } } : {}),
             ...(refundMain > 0 ? { mainBalance: { increment: refundMain } } : {}),
           },
         });
@@ -127,6 +131,20 @@ export async function GET(req: NextRequest) {
               closingBalance: refunded.shoppingBalance,
               referenceId: clientId,
               remarks: `Refund for failed ${recharge.operatorName} recharge (${recharge.targetNumber})`,
+            },
+          });
+        }
+
+        if (refundShopWallet > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: wallet.id,
+              type: 'SYSTEM_CREDIT',
+              walletScope: 'SHOP_WALLET',
+              amount: refundShopWallet,
+              closingBalance: refunded.shopWalletBalance,
+              referenceId: clientId,
+              remarks: `Refund for failed ${recharge.operatorName} recharge (${recharge.targetNumber}) [Shopping Wallet]`,
             },
           });
         }

@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
         googleDriveUploadUrl: body.googleDriveUploadUrl !== undefined ? body.googleDriveUploadUrl?.trim() : current.googleDriveUploadUrl,
         googleDriveFolderId: body.googleDriveFolderId !== undefined ? body.googleDriveFolderId?.trim() : current.googleDriveFolderId,
 
-        // Company Bank & UPI Settings for Fund Requests
+        // Company Bank & UPI Settings for Fund Requests & Checkout
         companyBankName: body.companyBankName !== undefined ? body.companyBankName : (current as any).companyBankName,
         companyAccountName: body.companyAccountName !== undefined ? body.companyAccountName : (current as any).companyAccountName,
         companyAccountNumber: body.companyAccountNumber !== undefined ? body.companyAccountNumber : (current as any).companyAccountNumber,
@@ -122,6 +122,15 @@ export async function POST(req: NextRequest) {
         companyBranch: body.companyBranch !== undefined ? body.companyBranch : (current as any).companyBranch,
         companyUpiId: body.companyUpiId !== undefined ? body.companyUpiId : (current as any).companyUpiId,
         companyQrImageUrl: finalQrImage,
+
+        // Payment Gateway API Settings
+        paymentGatewayEnabled: body.paymentGatewayEnabled !== undefined ? Boolean(body.paymentGatewayEnabled) : (current as any).paymentGatewayEnabled,
+        paymentGatewayProvider: body.paymentGatewayProvider !== undefined ? String(body.paymentGatewayProvider).trim() : (current as any).paymentGatewayProvider,
+        paymentGatewayMode: body.paymentGatewayMode !== undefined ? String(body.paymentGatewayMode).trim() : (current as any).paymentGatewayMode,
+        paymentGatewayKeyId: body.paymentGatewayKeyId !== undefined ? String(body.paymentGatewayKeyId).trim() : (current as any).paymentGatewayKeyId,
+        paymentGatewayKeySecret: body.paymentGatewayKeySecret !== undefined && body.paymentGatewayKeySecret !== '' ? String(body.paymentGatewayKeySecret).trim() : (current as any).paymentGatewayKeySecret,
+        paymentGatewayMerchantId: body.paymentGatewayMerchantId !== undefined ? String(body.paymentGatewayMerchantId).trim() : (current as any).paymentGatewayMerchantId,
+        paymentGatewayWebhookSecret: body.paymentGatewayWebhookSecret !== undefined && body.paymentGatewayWebhookSecret !== '' ? String(body.paymentGatewayWebhookSecret).trim() : (current as any).paymentGatewayWebhookSecret,
 
         // Shiprocket Delivery Logistics Settings
         shiprocketEnabled: body.shiprocketEnabled !== undefined ? Boolean(body.shiprocketEnabled) : (current as any).shiprocketEnabled,

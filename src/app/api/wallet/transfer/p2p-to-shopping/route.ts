@@ -1,0 +1,102 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { verifyUserToken } from '@/lib/auth/jwt';
+
+export async function POST(req: NextRequest) {
+  try {
+    const token = req.cookies.get('sgm_user_token')?.value;
+    if (!token) {
+      return NextResponse.json({ error: 'Unauthorized. Please login.' }, { status: 401 });
+    }
+
+    const decoded = verifyUserToken(token);
+    if (!decoded) {
+      return NextResponse.json({ error: 'Session expired' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const amount = parseFloat(body.amount);
+    const remarks = body.remarks?.trim() || 'P2P to Shopping Wallet Transfer';
+
+    if (isNaN(amount) || amount <= 0) {
+      return NextResponse.json(
+        { error: 'कृपया एक मान्य राशि दर्ज करें (Enter a valid amount)' },
+        { status: 400 }
+      );
+    }
+
+    if (amount < 10) {
+      return NextResponse.json(
+        { error: 'न्यूनतम ट्रांसफर राशि ₹10 है (Minimum transfer amount is ₹10)' },
+        { status: 400 }
+      );
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.id },
+      include: { wallet: true },
+    });
+
+    if (!user || !user.wallet) {
+      return NextResponse.json({ error: 'User wallet not found' }, { status: 404 });
+    }
+
+    if (user.wallet.p2pBalance < amount) {
+      return NextResponse.json(
+        { error: `अपर्याप्त P2P वॉलेट बैलेंस। उपलब्ध: ₹${user.wallet.p2pBalance.toFixed(2)}` },
+        { status: 400 }
+      );
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const updatedWallet = await tx.wallet.update({
+        where: { id: user.wallet!.id },
+        data: {
+          p2pBalance: { decrement: amount },
+          shopWalletBalance: { increment: amount },
+        },
+      });
+
+      const refId = `P2S-${Date.now().toString().slice(-8)}`;
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: user.wallet!.id,
+          type: 'P2P_TO_SHOPPING_TRANSFER',
+          walletScope: 'P2P',
+          amount: -amount,
+          closingBalance: updatedWallet.p2pBalance,
+          referenceId: refId,
+          remarks: `P2P वॉलेट से शॉपिंग वॉलेट में ट्रांसफर: ₹${amount.toFixed(2)} (${remarks})`,
+        },
+      });
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: user.wallet!.id,
+          type: 'P2P_TO_SHOPPING_TRANSFER',
+          walletScope: 'SHOP_WALLET',
+          amount: amount,
+          closingBalance: updatedWallet.shopWalletBalance,
+          referenceId: refId,
+          remarks: `P2P वॉलेट से शॉपिंग वॉलेट में प्राप्त राशि: ₹${amount.toFixed(2)}`,
+        },
+      });
+
+      return updatedWallet;
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `₹${amount.toFixed(2)} सफलतापूर्वक P2P वॉलेट से शॉपिंग वॉलेट में स्थानांतरित किए गए।`,
+      p2pBalance: result.p2pBalance,
+      shopWalletBalance: result.shopWalletBalance,
+    });
+  } catch (error: any) {
+    console.error('P2P to Shopping Wallet transfer error:', error);
+    return NextResponse.json(
+      { error: error.message || 'ट्रांसफर विफल रहा (Transfer failed)' },
+      { status: 500 }
+    );
+  }
+}

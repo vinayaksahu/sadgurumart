@@ -56,7 +56,7 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   googleDriveUploadUrl: '',
   googleDriveFolderId: '1m48lvsU628rR8nhL4i-24GWdJe_4w5Hn',
 
-  // Company Official Bank & UPI Details for Fund Requests
+  // Company Official Bank & UPI Details for Fund Requests & Checkout
   companyBankName: 'State Bank of India',
   companyAccountName: 'Daluram sahu',
   companyAccountNumber: '45402311868',
@@ -64,6 +64,15 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   companyBranch: 'State Bank of India',
   companyUpiId: '6267392508-1@nyes',
   companyQrImageUrl: '/payment-qr.jpg',
+
+  // Payment Gateway API Configuration
+  paymentGatewayEnabled: false,
+  paymentGatewayProvider: 'RAZORPAY',
+  paymentGatewayMode: 'TEST',
+  paymentGatewayKeyId: '',
+  paymentGatewayKeySecret: '',
+  paymentGatewayMerchantId: '',
+  paymentGatewayWebhookSecret: '',
 
   // Shiprocket Logistics Integration
   shiprocketEnabled: false,

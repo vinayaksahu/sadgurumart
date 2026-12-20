@@ -39,6 +39,7 @@ interface ROfferItem {
 interface RechargeActionFormProps {
   initialServiceType?: 'MOBILE_RECHARGE' | 'DTH_RECHARGE';
   rechargeConfig?: RechargeCommissionConfig;
+  shopWalletBalance?: number;
   mainBalance?: number;
   shoppingBalance?: number;
 }
@@ -46,6 +47,7 @@ interface RechargeActionFormProps {
 export default function RechargeActionForm({
   initialServiceType = 'MOBILE_RECHARGE',
   rechargeConfig = DEFAULT_RECHARGE_COMMISSION_CONFIG,
+  shopWalletBalance = 0,
   mainBalance = 0,
   shoppingBalance = 0,
 }: RechargeActionFormProps) {
@@ -55,7 +57,7 @@ export default function RechargeActionForm({
   );
   const [targetNumber, setTargetNumber] = useState('');
   const [rechargeAmount, setRechargeAmount] = useState('299');
-  const [walletSource, setWalletSource] = useState<'BOTH' | 'MAIN'>('BOTH');
+  const [walletSource, setWalletSource] = useState<'BOTH' | 'SHOP_WALLET'>('BOTH');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -566,10 +568,10 @@ export default function RechargeActionForm({
             }`}
           >
             <div className="text-[11px] font-black text-[#144732]">
-              Main + Cashback (5% Cashback)
+              Shopping + Cashback (5% CB)
             </div>
             <div className="text-xs font-bold text-slate-800 mt-1">
-              Main: ₹{mainBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              Shop: ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               {' • '}
               CB: ₹{shoppingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
@@ -577,25 +579,25 @@ export default function RechargeActionForm({
 
           <button
             type="button"
-            onClick={() => setWalletSource('MAIN')}
+            onClick={() => setWalletSource('SHOP_WALLET')}
             className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-              walletSource === 'MAIN'
+              walletSource === 'SHOP_WALLET'
                 ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
                 : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
             }`}
           >
-            <div className="text-[11px] font-black text-slate-700">केवल Main Wallet (100%)</div>
+            <div className="text-[11px] font-black text-slate-700">केवल Shopping Wallet (100%)</div>
             <div className="text-xs font-bold text-slate-900 mt-1">
-              ₹{mainBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </button>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] font-bold text-amber-800 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2">
-          <span>*Cashback Wallet balance से 5% ही उपयोग होता है</span>
+          <span>*Cashback Wallet balance से 5% ही उपयोग होता है • शेष राशि Shopping Wallet से कटेगी</span>
           {numAmount > 0 && walletSource === 'BOTH' && (
             <span className="text-slate-700 font-semibold">
-              (Cashback: ₹{Math.min(shoppingBalance, Math.round(numAmount * 5) / 100).toFixed(2)} + Main: ₹
+              (Cashback: ₹{Math.min(shoppingBalance, Math.round(numAmount * 5) / 100).toFixed(2)} + Shopping: ₹
               {(numAmount - Math.min(shoppingBalance, Math.round(numAmount * 5) / 100)).toFixed(2)})
             </span>
           )}

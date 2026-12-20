@@ -25,7 +25,8 @@ export async function POST(req: NextRequest) {
       walletSource,
     } = body ?? {};
 
-    const sourceMode: 'MAIN' | 'BOTH' = walletSource === 'MAIN' ? 'MAIN' : 'BOTH';
+    const sourceMode: 'SHOP_WALLET' | 'BOTH' =
+      walletSource === 'SHOP_WALLET' || walletSource === 'MAIN' ? 'SHOP_WALLET' : 'BOTH';
 
     if (serviceType !== 'MOBILE_RECHARGE' && serviceType !== 'DTH_RECHARGE') {
       return NextResponse.json({ error: 'Invalid service type.' }, { status: 400 });
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
 
     const orderId = `SGM${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // 1. Verify wallet balance (Main Wallet, Cashback/Shopping Wallet, or Both) and deduct atomically
+    // 1. Verify wallet balance (Shopping Wallet, Cashback Wallet 5%, or Both) and deduct atomically
     const wallet = await prisma.wallet.findUnique({
       where: { userId: auth.userId },
     });
@@ -68,26 +69,28 @@ export async function POST(req: NextRequest) {
 
     const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
     const maxCashbackUsagePct = Number((settings as any)?.repurchaseWalletUsagePercent ?? 5);
-    let deductFromShopping = 0;
-    let deductFromMain = 0;
+    let deductFromCashback = 0;
+    let deductFromShopWallet = 0;
 
-    if (sourceMode === 'MAIN') {
-      if (wallet.mainBalance < amount) {
+    if (sourceMode === 'SHOP_WALLET') {
+      if ((wallet.shopWalletBalance || 0) < amount) {
         return NextResponse.json(
-          { error: 'अपर्याप्त मेन वॉलेट बैलेंस (Insufficient Main Wallet Balance).' },
+          {
+            error: `अपर्याप्त शॉपिंग वॉलेट बैलेंस (उपलब्ध: ₹${(wallet.shopWalletBalance || 0).toFixed(2)})। कृपया Main या P2P वॉलेट से शॉपिंग वॉलेट में फंड ट्रांसफर करें।`,
+          },
           { status: 400 }
         );
       }
-      deductFromMain = amount;
+      deductFromShopWallet = amount;
     } else {
       const maxUsableFromCashback = round2((amount * maxCashbackUsagePct) / 100);
-      deductFromShopping = round2(Math.min(wallet.shoppingBalance || 0, maxUsableFromCashback));
-      deductFromMain = round2(amount - deductFromShopping);
+      deductFromCashback = round2(Math.min(wallet.shoppingBalance || 0, maxUsableFromCashback));
+      deductFromShopWallet = round2(amount - deductFromCashback);
 
-      if ((wallet.mainBalance || 0) < deductFromMain) {
+      if ((wallet.shopWalletBalance || 0) < deductFromShopWallet) {
         return NextResponse.json(
           {
-            error: `मेन वॉलेट में कम से कम ₹${deductFromMain.toFixed(2)} बैलेंस होना आवश्यक है। (*Cashback Wallet से रिचार्ज राशि का अधिकतम ${maxCashbackUsagePct}% ही उपयोग होता है।)`,
+            error: `शॉपिंग वॉलेट में कम से कम ₹${deductFromShopWallet.toFixed(2)} बैलेंस होना आवश्यक है। कृपया Main या P2P वॉलेट से शॉपिंग वॉलेट में फंड ट्रांसफर करें। (*Cashback Wallet से रिचार्ज राशि का अधिकतम ${maxCashbackUsagePct}% ही उपयोग होता है।)`,
           },
           { status: 400 }
         );
@@ -98,18 +101,18 @@ export async function POST(req: NextRequest) {
       const updated = await tx.wallet.update({
         where: { id: wallet.id },
         data: {
-          ...(deductFromShopping > 0 ? { shoppingBalance: { decrement: deductFromShopping } } : {}),
-          ...(deductFromMain > 0 ? { mainBalance: { decrement: deductFromMain } } : {}),
+          ...(deductFromCashback > 0 ? { shoppingBalance: { decrement: deductFromCashback } } : {}),
+          ...(deductFromShopWallet > 0 ? { shopWalletBalance: { decrement: deductFromShopWallet } } : {}),
         },
       });
 
-      if (deductFromShopping > 0) {
+      if (deductFromCashback > 0) {
         await tx.walletTransaction.create({
           data: {
             walletId: wallet.id,
             type: 'WALLET_PURCHASE',
             walletScope: 'SHOPPING',
-            amount: -deductFromShopping,
+            amount: -deductFromCashback,
             closingBalance: updated.shoppingBalance,
             referenceId: orderId,
             remarks: `${operatorName} Recharge (${cleanNumber}) [Cashback Wallet]`,
@@ -117,16 +120,16 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      if (deductFromMain > 0) {
+      if (deductFromShopWallet > 0) {
         await tx.walletTransaction.create({
           data: {
             walletId: wallet.id,
             type: 'WALLET_PURCHASE',
-            walletScope: 'MAIN',
-            amount: -deductFromMain,
-            closingBalance: updated.mainBalance,
+            walletScope: 'SHOP_WALLET',
+            amount: -deductFromShopWallet,
+            closingBalance: updated.shopWalletBalance,
             referenceId: orderId,
-            remarks: `${operatorName} Recharge (${cleanNumber}) [Main Wallet]`,
+            remarks: `${operatorName} Recharge (${cleanNumber}) [Shopping Wallet]`,
           },
         });
       }
@@ -147,18 +150,18 @@ export async function POST(req: NextRequest) {
         const refunded = await tx.wallet.update({
           where: { id: wallet.id },
           data: {
-            ...(deductFromShopping > 0 ? { shoppingBalance: { increment: deductFromShopping } } : {}),
-            ...(deductFromMain > 0 ? { mainBalance: { increment: deductFromMain } } : {}),
+            ...(deductFromCashback > 0 ? { shoppingBalance: { increment: deductFromCashback } } : {}),
+            ...(deductFromShopWallet > 0 ? { shopWalletBalance: { increment: deductFromShopWallet } } : {}),
           },
         });
 
-        if (deductFromShopping > 0) {
+        if (deductFromCashback > 0) {
           await tx.walletTransaction.create({
             data: {
               walletId: wallet.id,
               type: 'SYSTEM_CREDIT',
               walletScope: 'SHOPPING',
-              amount: deductFromShopping,
+              amount: deductFromCashback,
               closingBalance: refunded.shoppingBalance,
               referenceId: orderId,
               remarks: `Refund for failed ${operatorName} recharge (${cleanNumber}) [Cashback Wallet]`,
@@ -166,16 +169,16 @@ export async function POST(req: NextRequest) {
           });
         }
 
-        if (deductFromMain > 0) {
+        if (deductFromShopWallet > 0) {
           await tx.walletTransaction.create({
             data: {
               walletId: wallet.id,
               type: 'SYSTEM_CREDIT',
-              walletScope: 'MAIN',
-              amount: deductFromMain,
-              closingBalance: refunded.mainBalance,
+              walletScope: 'SHOP_WALLET',
+              amount: deductFromShopWallet,
+              closingBalance: refunded.shopWalletBalance,
               referenceId: orderId,
-              remarks: `Refund for failed ${operatorName} recharge (${cleanNumber}) [Main Wallet]`,
+              remarks: `Refund for failed ${operatorName} recharge (${cleanNumber}) [Shopping Wallet]`,
             },
           });
         }

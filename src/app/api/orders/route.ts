@@ -9,7 +9,7 @@ import { getSystemSettings } from '@/lib/settings';
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { items, shippingAddress, paymentMethod, saveToProfile, useRepurchaseWallet } = body;
+    const { items, shippingAddress, paymentMethod, paymentTxId, saveToProfile, useRepurchaseWallet } = body;
 
     if (!items || items.length === 0) {
       return NextResponse.json(
@@ -149,16 +149,19 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      // 2. If paymentMethod is WALLET (Main Balance), verify and deduct
+      // 2. If paymentMethod is WALLET (Shopping Wallet Balance), verify and deduct
       if (paymentMethod === 'WALLET') {
         const currentWallet = await tx.wallet.findUnique({ where: { userId } });
-        if (!currentWallet || currentWallet.mainBalance < finalPayableDp) {
-          throw new Error(`अपर्याप्त मेन वॉलेट बैलेंस। कुल देय राशि ₹${finalPayableDp} है।`);
+        const availableShopBalance = currentWallet?.shopWalletBalance || 0;
+        if (!currentWallet || availableShopBalance < finalPayableDp) {
+          throw new Error(
+            `अपर्याप्त शॉपिंग वॉलेट बैलेंस। उपलब्ध: ₹${availableShopBalance.toFixed(2)}, कुल देय राशि: ₹${finalPayableDp.toFixed(2)}। कृपया पहले Main या P2P वॉलेट से शॉपिंग वॉलेट में फंड ट्रांसफर करें।`
+          );
         }
-        const updatedMain = await tx.wallet.update({
+        const updatedShop = await tx.wallet.update({
           where: { id: currentWallet.id },
           data: {
-            mainBalance: { decrement: finalPayableDp },
+            shopWalletBalance: { decrement: finalPayableDp },
           },
         });
 
@@ -166,11 +169,11 @@ export async function POST(req: NextRequest) {
           data: {
             walletId: currentWallet.id,
             type: 'WALLET_PURCHASE',
-            walletScope: 'MAIN',
+            walletScope: 'SHOP_WALLET',
             amount: -finalPayableDp,
-            closingBalance: updatedMain.mainBalance,
+            closingBalance: updatedShop.shopWalletBalance,
             referenceId: orderNumber,
-            remarks: `ऑर्डर भुगतान (मेन वॉलेट) - ऑर्डर #${orderNumber}`,
+            remarks: `ऑर्डर भुगतान (शॉपिंग वॉलेट) - ऑर्डर #${orderNumber}`,
           },
         });
       }
@@ -206,6 +209,7 @@ export async function POST(req: NextRequest) {
           orderStatus: 'CONFIRMED',
           paymentStatus: 'PAID',
           paymentMethod: paymentMethod || 'ONLINE',
+          paymentTxId: paymentTxId ? String(paymentTxId).trim() : null,
           shippingAddress,
           items: {
             create: orderItemsData,

@@ -21,7 +21,8 @@ import {
   Megaphone,
   ChevronDown,
   HelpCircle,
-  Award
+  Award,
+  Settings
 } from 'lucide-react';
 
 interface AdminNavbarProps {
@@ -147,8 +148,6 @@ export default function AdminNavbar({
         { label: 'Downline Members', href: '/admin/members?view=downline' },
         { label: 'Sponsor List', href: '/admin/members?view=sponsors' },
         { label: 'Customerwise Orders', href: '/admin/orders' },
-        { label: 'Change Admin Password', href: '/admin/settings?tab=general' },
-        { label: 'Add Admin User', href: '/admin/settings?tab=general' },
       ],
     },
     {
@@ -210,19 +209,13 @@ export default function AdminNavbar({
       title: 'News & Events',
       icon: Megaphone,
       items: [
-        { label: 'News & Events (Notice)', href: '/admin/settings?tab=notice' },
         { label: 'Add Meeting & Seminars', href: '/admin/gallery?category=SEMINAR&action=add' },
         { label: 'Meeting List', href: '/admin/gallery?category=SEMINAR' },
         { label: 'Add Category For Gallery', href: '/admin/gallery' },
         { label: 'Gallery Category List', href: '/admin/gallery' },
         { label: 'Add Picture in gallery', href: '/admin/gallery?action=add' },
         { label: 'Gallery Picture List', href: '/admin/gallery' },
-        { label: 'Add Banner', href: '/admin/settings?tab=notice' },
-        { label: 'Banner List', href: '/admin/settings?tab=notice' },
-        { label: 'Popup List', href: '/admin/settings?tab=popup' },
-        { label: 'Send SMS', href: '/admin/settings?tab=general' },
         { label: 'Support Tickets Desk', href: '/admin/support' },
-        { label: 'Contact List', href: '/admin/settings?tab=general' },
       ],
     },
     {
@@ -235,6 +228,25 @@ export default function AdminNavbar({
         { label: 'Open Tickets', href: '/admin/support?status=OPEN' },
         { label: 'In Progress Tickets', href: '/admin/support?status=IN_PROGRESS' },
         { label: 'Resolved Tickets', href: '/admin/support?status=RESOLVED' },
+      ],
+    },
+    {
+      id: 'settings',
+      title: 'Settings',
+      icon: Settings,
+      items: [
+        { label: 'All Settings (Dashboard)', href: '/admin/settings' },
+        { label: 'Plan Modify (प्लान संशोधन)', href: '/admin/settings?tab=plan' },
+        { label: 'Payment, Bank, UPI & Gateway', href: '/admin/settings?tab=payment' },
+        { label: 'Recharge Commission & Routes', href: '/admin/settings?tab=recharge' },
+        { label: 'Shiprocket & Delivery Charges', href: '/admin/settings?tab=shipping' },
+        { label: 'Admin Notice & Banners', href: '/admin/settings?tab=notice' },
+        { label: 'Global Popup Modal', href: '/admin/settings?tab=popup' },
+        { label: 'Data Backup & Export', href: '/admin/settings?tab=backup' },
+        { label: 'General Controls & Password', href: '/admin/settings?tab=general' },
+        ...(isSuperAdmin
+          ? [{ label: 'Google Drive Auto-Upload', href: '/admin/settings?tab=drive' }]
+          : []),
       ],
     },
   ];

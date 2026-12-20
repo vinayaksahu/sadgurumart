@@ -35,7 +35,7 @@ export async function GET() {
         popupButtonLink: settings.popupButtonLink,
         popupTarget: settings.popupTarget,
 
-        // Company Bank & UPI for Fund Deposits
+        // Company Bank & UPI for Fund Deposits & Checkout
         companyBankName: (settings as any).companyBankName || 'State Bank of India',
         companyAccountName: (settings as any).companyAccountName || 'Daluram sahu',
         companyAccountNumber: (settings as any).companyAccountNumber || '45402311868',
@@ -43,6 +43,11 @@ export async function GET() {
         companyBranch: (settings as any).companyBranch || 'State Bank of India',
         companyUpiId: (settings as any).companyUpiId || '6267392508-1@nyes',
         companyQrImageUrl: (settings as any).companyQrImageUrl || '/payment-qr.jpg',
+
+        // Payment Gateway public status only (NEVER expose secrets)
+        paymentGatewayEnabled: Boolean((settings as any).paymentGatewayEnabled),
+        paymentGatewayProvider: (settings as any).paymentGatewayProvider || 'RAZORPAY',
+        paymentGatewayMode: (settings as any).paymentGatewayMode || 'TEST',
 
         // Delivery Charge
         deliveryCharge: (settings as any).deliveryCharge ?? 50,

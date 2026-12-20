@@ -366,7 +366,8 @@ model Wallet {
 
   mainBalance         Float               @default(0) // Available for withdrawal
   p2pBalance          Float               @default(0) // P2P wallet for fund transfers and activations
-  shoppingBalance     Float               @default(0) // Repurchase & Utility balance
+  shoppingBalance     Float               @default(0) // Cashback wallet (100% joining cashback, 5% repurchase/recharge usage)
+  shopWalletBalance   Float               @default(0) // Dedicated Shopping & Recharge Wallet (Main/P2P -> Shopping; Shopping -> P2P only, NEVER to Main)
   holdBalance         Float               @default(0) // Pending KYC or verification
   autoPoolReserve     Float               @default(0) // Level upgrade deductions reserve
 
@@ -407,6 +408,9 @@ enum TransactionType {
   P2P_TRANSFER_SENT
   P2P_TRANSFER_RECEIVED
   MAIN_TO_P2P_TRANSFER
+  MAIN_TO_SHOPPING_TRANSFER
+  P2P_TO_SHOPPING_TRANSFER
+  SHOPPING_TO_P2P_TRANSFER
   PACKAGE_ACTIVATION_SELF
   PACKAGE_ACTIVATION_OTHER
 }
@@ -596,7 +600,7 @@ model SystemSetting {
   googleDriveUploadUrl    String?  @default("")
   googleDriveFolderId     String?  @default("1m48lvsU628rR8nhL4i-24GWdJe_4w5Hn")
 
-  // Company Official Bank & UPI Details for Fund Requests
+  // Company Official Bank & UPI Details for Fund Requests & Checkout
   companyBankName         String?  @default("State Bank of India")
   companyAccountName      String?  @default("Daluram sahu")
   companyAccountNumber    String?  @default("45402311868")
@@ -604,6 +608,15 @@ model SystemSetting {
   companyBranch           String?  @default("State Bank of India")
   companyUpiId            String?  @default("6267392508-1@nyes")
   companyQrImageUrl       String?  @default("/payment-qr.jpg")
+
+  // Payment Gateway API Configuration
+  paymentGatewayEnabled       Boolean  @default(false)
+  paymentGatewayProvider      String?  @default("RAZORPAY") // RAZORPAY, CASHFREE, PHONEPE, PAYTM, CUSTOM
+  paymentGatewayMode          String?  @default("TEST") // TEST, LIVE
+  paymentGatewayKeyId         String?  @default("")
+  paymentGatewayKeySecret     String?  @default("")
+  paymentGatewayMerchantId    String?  @default("")
+  paymentGatewayWebhookSecret String?  @default("")
 
   // Shiprocket Logistics Integration
   shiprocketEnabled       Boolean  @default(false)

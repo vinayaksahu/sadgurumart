@@ -26,6 +26,7 @@ export default async function MobileAppHomePage() {
         wallet: {
           select: {
             shoppingBalance: true,
+            shopWalletBalance: true,
             mainBalance: true,
           },
         },
@@ -51,7 +52,7 @@ export default async function MobileAppHomePage() {
     redirect('/app/login');
   }
 
-  const wallet = user.wallet || { shoppingBalance: 0, mainBalance: 0 };
+  const wallet = user.wallet || { shoppingBalance: 0, shopWalletBalance: 0, mainBalance: 0 };
 
   return (
     <>
@@ -76,6 +77,7 @@ export default async function MobileAppHomePage() {
         }}
         wallet={{
           shoppingBalance: wallet.shoppingBalance || 0,
+          shopWalletBalance: wallet.shopWalletBalance || 0,
           mainBalance: wallet.mainBalance || 0,
         }}
         products={products as any}

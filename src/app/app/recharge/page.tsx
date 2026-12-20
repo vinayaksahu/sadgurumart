@@ -6,6 +6,8 @@ import { Zap, Sparkles, Wallet } from 'lucide-react';
 import AppHeader from '../AppHeader';
 import AppBottomNav from '../AppBottomNav';
 import RechargeActionForm from '@/app/recharge/RechargeActionForm';
+import { getSystemSettings } from '@/lib/settings';
+import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +25,7 @@ export default async function AppRechargePage(props: AppRechargePageProps) {
   const initialServiceType =
     resolvedParams?.type?.toUpperCase() === 'DTH' ? 'DTH_RECHARGE' : 'MOBILE_RECHARGE';
 
-  const [user, recharges] = await Promise.all([
+  const [user, recharges, settings] = await Promise.all([
     prisma.user.findUnique({
       where: { id: auth.userId },
       include: { wallet: true },
@@ -33,11 +35,14 @@ export default async function AppRechargePage(props: AppRechargePageProps) {
       take: 10,
       orderBy: { createdAt: 'desc' },
     }),
+    getSystemSettings(),
   ]);
 
   if (!user) {
     redirect('/app/login');
   }
+
+  const rechargeConfig = normalizeRechargeConfig((settings as any)?.rechargeCommissionConfig);
 
   return (
     <div className="min-h-screen bg-[#f4f6f9] text-slate-800 pb-24 font-sans">
@@ -57,10 +62,10 @@ export default async function AppRechargePage(props: AppRechargePageProps) {
             </div>
             <div className="text-xs text-slate-200 font-medium flex items-center gap-1.5">
               <Wallet className="w-3.5 h-3.5 text-[#fef08a]" />
-              <span>Shopping Balance</span>
+              <span>Shopping Wallet Balance</span>
             </div>
             <div className="text-xl font-black text-white mt-0.5">
-              ₹{(user.wallet?.shoppingBalance || 0).toLocaleString('en-IN')}
+              ₹{(user.wallet?.shopWalletBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </div>
 
@@ -74,7 +79,13 @@ export default async function AppRechargePage(props: AppRechargePageProps) {
 
         {/* Recharge Form */}
         <div className="bg-white border border-slate-100 rounded-3xl p-4 sm:p-6 shadow-sm">
-          <RechargeActionForm initialServiceType={initialServiceType} />
+          <RechargeActionForm
+            initialServiceType={initialServiceType}
+            rechargeConfig={rechargeConfig}
+            shopWalletBalance={user.wallet?.shopWalletBalance || 0}
+            mainBalance={user.wallet?.mainBalance || 0}
+            shoppingBalance={user.wallet?.shoppingBalance || 0}
+          />
         </div>
 
         {/* Recent Recharge History */}

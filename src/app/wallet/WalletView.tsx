@@ -63,6 +63,7 @@ interface WalletData {
   id: string;
   mainBalance: number;
   p2pBalance: number;
+  shopWalletBalance: number;
   shoppingBalance: number;
   totalEarned: number;
   totalWithdrawn: number;
@@ -142,12 +143,17 @@ export default function WalletView({
   const [fundRequests, setFundRequests] = useState<FundRequestItem[]>(initialFundRequests);
 
   // Active Filter & Search
-  const [activeTab, setActiveTab] = useState<'ALL' | 'MAIN' | 'P2P' | 'REPURCHASE' | 'TRANSFERS' | 'ACTIVATIONS' | 'FUND_REQUESTS'>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'MAIN' | 'P2P' | 'SHOP_WALLET' | 'REPURCHASE' | 'TRANSFERS' | 'ACTIVATIONS' | 'FUND_REQUESTS'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Modals state
   const [showMainToP2pModal, setShowMainToP2pModal] = useState(false);
+  const [shopTransferMode, setShopTransferMode] = useState<'MAIN_TO_SHOPPING' | 'P2P_TO_SHOPPING' | 'SHOPPING_TO_P2P' | null>(null);
+  const [shopTransferAmount, setShopTransferAmount] = useState('');
+  const [shopTransferRemarks, setShopTransferRemarks] = useState('');
+  const [shopTransferLoading, setShopTransferLoading] = useState(false);
+  const [shopTransferMsg, setShopTransferMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showP2pTransferModal, setShowP2pTransferModal] = useState(false);
   const [showActivateIdModal, setShowActivateIdModal] = useState(false);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
@@ -513,13 +519,54 @@ export default function WalletView({
     }
   };
 
+  // Shopping Wallet Transfer Handler (Main -> Shopping, P2P -> Shopping, Shopping -> P2P)
+  const handleShopWalletTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shopTransferMode) return;
+    setShopTransferMsg(null);
+    setShopTransferLoading(true);
+
+    const endpointMap = {
+      MAIN_TO_SHOPPING: '/api/wallet/transfer/main-to-shopping',
+      P2P_TO_SHOPPING: '/api/wallet/transfer/p2p-to-shopping',
+      SHOPPING_TO_P2P: '/api/wallet/transfer/shopping-to-p2p',
+    };
+
+    try {
+      const res = await fetch(endpointMap[shopTransferMode], {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: parseFloat(shopTransferAmount),
+          remarks: shopTransferRemarks.trim() || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setShopTransferMsg({ type: 'error', text: data.error || 'ट्रांसफर विफल रहा' });
+      } else {
+        setShopTransferMsg({ type: 'success', text: data.message });
+        setShopTransferAmount('');
+        setShopTransferRemarks('');
+        await refreshWalletData();
+        setTimeout(() => setShopTransferMode(null), 1600);
+      }
+    } catch (err: any) {
+      setShopTransferMsg({ type: 'error', text: err.message || 'नेटवर्क त्रुटि' });
+    } finally {
+      setShopTransferLoading(false);
+    }
+  };
+
   // Filter transactions
   const filteredTransactions = transactions.filter((tx) => {
     // Tab filter
     if (activeTab === 'MAIN' && tx.walletScope !== 'MAIN') return false;
     if (activeTab === 'P2P' && tx.walletScope !== 'P2P') return false;
+    if (activeTab === 'SHOP_WALLET' && tx.walletScope !== 'SHOP_WALLET') return false;
     if (activeTab === 'REPURCHASE' && tx.walletScope !== 'SHOPPING') return false;
-    if (activeTab === 'TRANSFERS' && !tx.type.includes('P2P') && !tx.type.includes('MAIN_TO_P2P')) return false;
+    if (activeTab === 'TRANSFERS' && !tx.type.includes('P2P') && !tx.type.includes('MAIN_TO_P2P') && !tx.type.includes('SHOPPING')) return false;
     if (activeTab === 'ACTIVATIONS' && !tx.type.includes('ACTIVATION')) return false;
 
     // Search query
@@ -579,8 +626,8 @@ export default function WalletView({
         </div>
       </div>
 
-      {/* 3-TIER WALLET HERO CARDS */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* 4-TIER WALLET HERO CARDS */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
         {/* CARD 1: MAIN INCOME WALLET */}
         <div className="bg-gradient-to-br from-[#144732] via-[#0f3827] to-[#0b2b1e] text-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-[#d4a359]/40 relative overflow-hidden flex flex-col justify-between">
           <div className="absolute top-0 right-0 w-64 h-64 bg-radial from-white/10 to-transparent rounded-full -mr-20 -mt-20 pointer-events-none" />
@@ -637,12 +684,26 @@ export default function WalletView({
                   setMainToP2pMsg(null);
                   setShowMainToP2pModal(true);
                 }}
-                className="w-full py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-xs flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] cursor-pointer"
+                className="w-full py-2.5 px-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-[11px] flex items-center justify-center gap-1.5 transition-transform hover:scale-[1.02] cursor-pointer"
               >
-                <ArrowRight className="w-4 h-4 text-[#fef08a]" />
-                <span>P2P वॉलेट में भेजें</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#fef08a]" />
+                <span>P2P में भेजें</span>
               </button>
             </div>
+
+            {/* Button 3: Transfer Main to Shopping Wallet */}
+            <button
+              onClick={() => {
+                setShopTransferMsg(null);
+                setShopTransferAmount('');
+                setShopTransferRemarks('');
+                setShopTransferMode('MAIN_TO_SHOPPING');
+              }}
+              className="w-full py-2.5 px-3 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-300/40 text-sky-100 font-black text-[11px] flex items-center justify-center gap-1.5 transition-transform hover:scale-[1.02] cursor-pointer"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 text-sky-300" />
+              <span>Shopping Wallet में भेजें →</span>
+            </button>
 
             <div className="text-[10px] text-slate-300 flex items-center justify-between">
               <span>कुल निकासी (Withdrawn): <strong>₹{wallet.totalWithdrawn.toLocaleString('en-IN')}</strong></span>
@@ -731,8 +792,99 @@ export default function WalletView({
               </button>
             </div>
 
+            {/* Button 3: Transfer P2P to Shopping Wallet */}
+            <button
+              onClick={() => {
+                setShopTransferMsg(null);
+                setShopTransferAmount('');
+                setShopTransferRemarks('');
+                setShopTransferMode('P2P_TO_SHOPPING');
+              }}
+              className="w-full py-2.5 px-3 rounded-2xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-300/40 text-sky-100 font-black text-[11px] flex items-center justify-center gap-1.5 transition-transform hover:scale-[1.02] cursor-pointer"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 text-sky-200" />
+              <span>Shopping Wallet में भेजें →</span>
+            </button>
+
             <div className="text-[10px] text-amber-200/90 text-center">
               ✓ इंस्टेंट 0-सेकंड ट्रांसफर • ✓ अपनी व दूसरों की आईडी एक्टिवेशन
+            </div>
+          </div>
+        </div>
+
+        {/* CARD 3: SHOPPING WALLET (NEW — DEDICATED FOR STORE & RECHARGE) */}
+        <div className="bg-gradient-to-br from-[#0c4a6e] via-[#0369a1] to-[#082f49] text-white rounded-3xl p-6 shadow-xl border-2 border-sky-300/50 relative overflow-hidden flex flex-col justify-between">
+          <div className="absolute top-0 right-0 w-56 h-56 bg-radial from-white/10 to-transparent rounded-full -mr-16 -mt-16 pointer-events-none" />
+
+          <div>
+            <div className="flex items-center justify-between pb-4 border-b border-white/15 gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-white/15 border border-sky-200 flex items-center justify-center text-sky-100 shadow-inner shrink-0">
+                  <ShoppingBag className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-sky-200">
+                    3. SHOPPING WALLET
+                  </span>
+                  <div className="text-xs font-bold text-white truncate">
+                    शॉपिंग एवं रिचार्ज वॉलेट
+                  </div>
+                </div>
+              </div>
+
+              <span className="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-sky-400/20 text-sky-100 border border-sky-300/40 shrink-0">
+                Shop & Recharge
+              </span>
+            </div>
+
+            <div className="my-5">
+              <div className="text-xs text-sky-100 font-medium mb-1">उपलब्ध शॉपिंग बैलेंस:</div>
+              <div className="text-3xl sm:text-4xl font-black text-[#fef08a] tracking-tight">
+                ₹{(wallet.shopWalletBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+
+              <div className="mt-3 p-2.5 rounded-xl bg-black/25 border border-sky-300/40 text-[10px] text-sky-50 flex items-start gap-2">
+                <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                <span>
+                  <strong>नियम:</strong> इस वॉलेट में Main या P2P से बैलेंस ट्रांसफर करें। यहाँ से वापस <strong>Main Wallet में ट्रांसफर संभव नहीं</strong> है, केवल <strong>P2P Wallet में ट्रांसफर</strong> किया जा सकता है।
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 pt-4 border-t border-white/15">
+            <button
+              onClick={() => {
+                setShopTransferMsg(null);
+                setShopTransferAmount('');
+                setShopTransferRemarks('');
+                setShopTransferMode('SHOPPING_TO_P2P');
+              }}
+              className="w-full py-2.5 px-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#0b2b1e] font-black text-[11px] flex items-center justify-center gap-1.5 shadow-lg transition-transform hover:scale-[1.02] cursor-pointer"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              <span>P2P वॉलेट में भेजें</span>
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/store"
+                className="w-full py-2.5 px-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-white font-black text-[11px] flex items-center justify-center gap-1.5 transition-transform hover:scale-[1.02]"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 text-[#fef08a]" />
+                <span>स्टोर</span>
+              </Link>
+              <Link
+                href="/recharge"
+                className="w-full py-2.5 px-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-white font-black text-[11px] flex items-center justify-center gap-1.5 transition-transform hover:scale-[1.02]"
+              >
+                <Zap className="w-3.5 h-3.5 text-[#fef08a]" />
+                <span>रिचार्ज</span>
+              </Link>
+            </div>
+
+            <div className="text-[10px] text-sky-200/90 text-center">
+              ✓ स्टोर ऑर्डर व रिचार्ज • ✕ Main में वापस नहीं
             </div>
           </div>
         </div>
@@ -749,7 +901,7 @@ export default function WalletView({
                 </div>
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-widest text-indigo-300">
-                    3. CASHBACK WALLET
+                    4. CASHBACK WALLET
                   </span>
                   <div className="text-sm font-bold text-slate-200">
                     कैशबैक वॉलेट
@@ -868,6 +1020,7 @@ export default function WalletView({
             { id: 'ALL', label: 'All Transactions (सभी)' },
             { id: 'MAIN', label: 'Main Wallet (मेन वॉलेट)' },
             { id: 'P2P', label: 'P2P Wallet (P2P वॉलेट)' },
+            { id: 'SHOP_WALLET', label: 'Shopping Wallet (शॉपिंग वॉलेट)' },
             { id: 'REPURCHASE', label: 'Cashback Wallet (कैशबैक वॉलेट)' },
             { id: 'TRANSFERS', label: 'P2P Transfers (ट्रांसफर)' },
             { id: 'ACTIVATIONS', label: 'ID Activations (एक्टिवेशन)' },
@@ -2204,6 +2357,115 @@ export default function WalletView({
             >
               शानदार! ठीक है (Done)
             </button>
+          </div>
+        </div>
+      )}
+      {/* SHOPPING WALLET TRANSFER MODAL (MAIN->SHOPPING, P2P->SHOPPING, SHOPPING->P2P) */}
+      {shopTransferMode && (
+        <div className="fixed inset-0 z-[100000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border-2 border-sky-200 space-y-5 relative animate-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setShopTransferMode(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-800 uppercase tracking-wider">
+                <ArrowLeftRight className="w-3 h-3" />
+                <span>Shopping Wallet Transfer</span>
+              </div>
+              <h3 className="text-lg font-black text-[#144732] mt-2">
+                {shopTransferMode === 'MAIN_TO_SHOPPING' && 'Main Wallet → Shopping Wallet'}
+                {shopTransferMode === 'P2P_TO_SHOPPING' && 'P2P Wallet → Shopping Wallet'}
+                {shopTransferMode === 'SHOPPING_TO_P2P' && 'Shopping Wallet → P2P Wallet'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                उपलब्ध बैलेंस:{' '}
+                <strong className="text-[#144732]">
+                  ₹
+                  {(
+                    shopTransferMode === 'MAIN_TO_SHOPPING'
+                      ? wallet.mainBalance
+                      : shopTransferMode === 'P2P_TO_SHOPPING'
+                      ? wallet.p2pBalance
+                      : wallet.shopWalletBalance || 0
+                  ).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </strong>
+              </p>
+            </div>
+
+            {shopTransferMode !== 'SHOPPING_TO_P2P' && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2">
+                <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <span>
+                  <strong>महत्वपूर्ण नियम:</strong> Shopping Wallet में बैलेंस ट्रांसफर करने के बाद वापस <strong>Main Wallet में नहीं</strong> भेजा जा सकता। केवल <strong>P2P Wallet</strong> में ट्रांसफर मान्य है।
+                </span>
+              </div>
+            )}
+
+            {shopTransferMsg && (
+              <div
+                className={`p-3 rounded-xl text-xs font-bold flex items-center gap-2 ${
+                  shopTransferMsg.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                    : 'bg-red-50 text-red-700 border border-red-200'
+                }`}
+              >
+                {shopTransferMsg.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                )}
+                <span>{shopTransferMsg.text}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleShopWalletTransfer} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  राशि दर्ज करें (Amount in ₹, Min ₹10)
+                </label>
+                <input
+                  type="number"
+                  min="10"
+                  step="any"
+                  required
+                  value={shopTransferAmount}
+                  onChange={(e) => setShopTransferAmount(e.target.value)}
+                  placeholder="Enter amount (e.g. 500)"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-black text-slate-900 focus:border-[#144732] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  रिमार्क्स (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={shopTransferRemarks}
+                  onChange={(e) => setShopTransferRemarks(e.target.value)}
+                  placeholder="e.g. For shopping / recharge"
+                  className="w-full px-4 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:border-[#144732] focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={shopTransferLoading}
+                className="w-full py-3 px-5 rounded-2xl bg-[#0369a1] hover:bg-[#0c4a6e] disabled:opacity-60 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+              >
+                {shopTransferLoading ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <ArrowLeftRight className="w-4 h-4" />
+                )}
+                <span>{shopTransferLoading ? 'ट्रांसफर हो रहा है...' : 'तुरंत ट्रांसफर करें (Confirm Transfer)'}</span>
+              </button>
+            </form>
           </div>
         </div>
       )}

@@ -64,10 +64,10 @@ export default async function RechargePage(props: RechargePageProps) {
           </div>
 
           <div className="flex items-center gap-3 text-right">
-            <div className="px-3.5 py-2 rounded-2xl bg-[#faf8f4] border border-[#e8e3d5]">
-              <span className="text-[10px] font-bold text-slate-400 block">Main Wallet</span>
-              <div className="text-base sm:text-lg font-black text-[#144732]">
-                ₹{(user.wallet?.mainBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <div className="px-3.5 py-2 rounded-2xl bg-[#f0f9ff] border border-sky-200">
+              <span className="text-[10px] font-bold text-sky-700 block">Shopping Wallet</span>
+              <div className="text-base sm:text-lg font-black text-sky-900">
+                ₹{(user.wallet?.shopWalletBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
             <div className="px-3.5 py-2 rounded-2xl bg-[#faf8f4] border border-[#e8e3d5]">
@@ -84,6 +84,7 @@ export default async function RechargePage(props: RechargePageProps) {
           <div className="lg:col-span-7 bg-white border border-[#e8e3d5] rounded-3xl p-6 sm:p-8 shadow-sm">
             <RechargeActionForm
               rechargeConfig={rechargeConfig}
+              shopWalletBalance={user.wallet?.shopWalletBalance || 0}
               mainBalance={user.wallet?.mainBalance || 0}
               shoppingBalance={user.wallet?.shoppingBalance || 0}
             />

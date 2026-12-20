@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
       wallet: {
         mainBalance: user.wallet.mainBalance,
         p2pBalance: user.wallet.p2pBalance,
+        shopWalletBalance: user.wallet.shopWalletBalance,
         shoppingBalance: user.wallet.shoppingBalance,
         totalEarned: user.wallet.totalEarned,
         totalWithdrawn: user.wallet.totalWithdrawn,

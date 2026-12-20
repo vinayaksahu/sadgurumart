@@ -20,7 +20,12 @@ import {
   Home,
   PlusCircle,
   ExternalLink,
+  Copy,
+  Landmark,
+  QrCode,
+  Wallet,
 } from 'lucide-react';
+import { formatGoogleDriveUrl } from '@/lib/imageUtils';
 
 export default function CheckoutPage() {
   const { items, totalDp, totalMrp, totalSavings, totalPV, totalBV, clearCart } = useCart();
@@ -42,9 +47,18 @@ export default function CheckoutPage() {
   });
 
   const [paymentMethod, setPaymentMethod] = useState('ONLINE');
+  const [paymentTxId, setPaymentTxId] = useState('');
+  const [copiedPaymentField, setCopiedPaymentField] = useState<string | null>(null);
   const [useRepurchaseWallet, setUseRepurchaseWallet] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const handleCopyPaymentField = (val: string, key: string) => {
+    if (!val) return;
+    navigator.clipboard.writeText(val);
+    setCopiedPaymentField(key);
+    setTimeout(() => setCopiedPaymentField(null), 1800);
+  };
 
   // Shiprocket Pincode Check State
   const [pincodeCheck, setPincodeCheck] = useState<{
@@ -155,6 +169,29 @@ export default function CheckoutPage() {
   };
 
   const [deliveryConfig, setDeliveryConfig] = useState({ deliveryCharge: 50, freeDeliveryMinOrder: 500 });
+  const [companyPayment, setCompanyPayment] = useState<{
+    companyBankName: string;
+    companyAccountName: string;
+    companyAccountNumber: string;
+    companyIfscCode: string;
+    companyBranch: string;
+    companyUpiId: string;
+    companyQrImageUrl: string;
+    paymentGatewayEnabled: boolean;
+    paymentGatewayProvider: string;
+    paymentGatewayMode: string;
+  }>({
+    companyBankName: 'State Bank of India',
+    companyAccountName: 'Daluram sahu',
+    companyAccountNumber: '45402311868',
+    companyIfscCode: 'SBIN0002880',
+    companyBranch: 'State Bank of India',
+    companyUpiId: '6267392508-1@nyes',
+    companyQrImageUrl: '/payment-qr.jpg',
+    paymentGatewayEnabled: false,
+    paymentGatewayProvider: 'RAZORPAY',
+    paymentGatewayMode: 'TEST',
+  });
 
   useEffect(() => {
     fetch('/api/public/settings')
@@ -164,6 +201,18 @@ export default function CheckoutPage() {
           setDeliveryConfig({
             deliveryCharge: data.settings.deliveryCharge ?? 50,
             freeDeliveryMinOrder: data.settings.freeDeliveryMinOrder ?? 500,
+          });
+          setCompanyPayment({
+            companyBankName: data.settings.companyBankName || 'State Bank of India',
+            companyAccountName: data.settings.companyAccountName || 'Daluram sahu',
+            companyAccountNumber: data.settings.companyAccountNumber || '45402311868',
+            companyIfscCode: data.settings.companyIfscCode || 'SBIN0002880',
+            companyBranch: data.settings.companyBranch || 'State Bank of India',
+            companyUpiId: data.settings.companyUpiId || '6267392508-1@nyes',
+            companyQrImageUrl: data.settings.companyQrImageUrl || '/payment-qr.jpg',
+            paymentGatewayEnabled: Boolean(data.settings.paymentGatewayEnabled),
+            paymentGatewayProvider: data.settings.paymentGatewayProvider || 'RAZORPAY',
+            paymentGatewayMode: data.settings.paymentGatewayMode || 'TEST',
           });
         }
       })
@@ -176,6 +225,7 @@ export default function CheckoutPage() {
       : deliveryConfig.freeDeliveryMinOrder > 0 && totalDp >= deliveryConfig.freeDeliveryMinOrder
       ? 0
       : deliveryConfig.deliveryCharge;
+  const shopWalletBalance = currentUser?.wallet?.shopWalletBalance || 0;
   const repurchaseBalance = currentUser?.wallet?.shoppingBalance || 0;
   const maxRepurchaseUsage = parseFloat((totalDp * 0.05).toFixed(2));
   const appliedRepurchaseDiscount = (useRepurchaseWallet && repurchaseBalance > 0)
@@ -217,6 +267,7 @@ export default function CheckoutPage() {
           items,
           shippingAddress: shipping,
           paymentMethod,
+          paymentTxId: paymentMethod === 'ONLINE' ? paymentTxId.trim() || undefined : undefined,
           saveToProfile: addressMode === 'MANUAL' ? saveToProfile : true,
           useRepurchaseWallet: Boolean(useRepurchaseWallet && appliedRepurchaseDiscount > 0),
         }),
@@ -646,12 +697,150 @@ export default function CheckoutPage() {
                         SGM Shopping Wallet
                       </div>
                       <div className="text-[11px] text-slate-500 font-semibold mt-0.5">
-                        Pay via Member Balance
+                        Available: ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                     </div>
                     {paymentMethod === 'WALLET' && <CheckCircle2 className="w-5 h-5 text-[#144732]" />}
                   </label>
                 </div>
+
+                {/* Live Company Payment Details (Bank, UPI, QR Scanner & Gateway Status) */}
+                {paymentMethod === 'ONLINE' && (
+                  <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-[#faf8f4] border-2 border-[#d4a359]/40 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#e8e3d5]">
+                      <div className="flex items-center gap-2 text-xs font-black text-[#144732]">
+                        <QrCode className="w-4 h-4 text-[#92580a]" />
+                        <span>कंपनी भुगतान विवरण (Company Bank / UPI / QR Scanner)</span>
+                      </div>
+                      {companyPayment.paymentGatewayEnabled && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800 border border-indigo-200">
+                          Gateway Active: {companyPayment.paymentGatewayProvider} ({companyPayment.paymentGatewayMode})
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                      {/* QR Code */}
+                      <div className="sm:col-span-4 flex flex-col items-center">
+                        <div className="w-36 h-36 bg-white rounded-xl border border-slate-200 p-1.5 shadow-sm flex items-center justify-center overflow-hidden">
+                          <img
+                            src={formatGoogleDriveUrl(companyPayment.companyQrImageUrl || '/payment-qr.jpg')}
+                            alt="Company Payment QR"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                        <span className="text-[10px] font-bold text-slate-500 mt-1.5 text-center">
+                          PhonePe / GPay / Paytm से स्कैन करें
+                        </span>
+                      </div>
+
+                      {/* Bank & UPI Details */}
+                      <div className="sm:col-span-8 space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200">
+                          <div className="min-w-0">
+                            <span className="text-[10px] font-bold text-slate-400 block">UPI ID</span>
+                            <span className="font-mono font-black text-[#144732] break-all">
+                              {companyPayment.companyUpiId}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyPaymentField(companyPayment.companyUpiId, 'upi')}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#eaf5ed] text-[#144732] text-[10px] font-black flex items-center gap-1 shrink-0 cursor-pointer hover:bg-[#d4ebd9]"
+                          >
+                            {copiedPaymentField === 'upi' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                            {copiedPaymentField === 'upi' ? 'Copied' : 'Copy'}
+                          </button>
+                        </div>
+
+                        <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-1.5">
+                          <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#92580a]">
+                            <Landmark className="w-3.5 h-3.5" />
+                            <span>Bank Transfer Details</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                            <div>
+                              <span className="text-slate-400">Bank: </span>
+                              <span className="font-bold text-slate-800">{companyPayment.companyBankName}</span>
+                            </div>
+                            <div>
+                              <span className="text-slate-400">A/C Name: </span>
+                              <span className="font-bold text-slate-800">{companyPayment.companyAccountName}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400">A/C No: </span>
+                              <span className="font-mono font-bold text-slate-900">{companyPayment.companyAccountNumber}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyPaymentField(companyPayment.companyAccountNumber, 'acc')}
+                                className="text-[#144732] hover:opacity-70 cursor-pointer"
+                                title="Copy Account Number"
+                              >
+                                {copiedPaymentField === 'acc' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400">IFSC: </span>
+                              <span className="font-mono font-bold text-slate-900">{companyPayment.companyIfscCode}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyPaymentField(companyPayment.companyIfscCode, 'ifsc')}
+                                className="text-[#144732] hover:opacity-70 cursor-pointer"
+                                title="Copy IFSC"
+                              >
+                                {copiedPaymentField === 'ifsc' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                              </button>
+                            </div>
+                            {companyPayment.companyBranch && (
+                              <div className="sm:col-span-2">
+                                <span className="text-slate-400">Branch: </span>
+                                <span className="font-semibold text-slate-700">{companyPayment.companyBranch}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-[11px] font-bold text-slate-700">
+                            UTR / Transaction Reference No. (भुगतान के बाद दर्ज करें)
+                          </label>
+                          <input
+                            type="text"
+                            value={paymentTxId}
+                            onChange={(e) => setPaymentTxId(e.target.value)}
+                            placeholder="e.g. 432198765432 (Optional)"
+                            className="w-full bg-white border border-[#d8d0bf] focus:border-[#144732] rounded-xl px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Shopping Wallet Balance Info Box */}
+                {paymentMethod === 'WALLET' && (
+                  <div className="mt-4 p-4 rounded-2xl bg-[#f0f9ff] border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 text-xs">
+                      <Wallet className="w-5 h-5 text-sky-700 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-black text-sky-950">
+                          SGM Shopping Wallet Balance: ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </div>
+                        <div className="text-[11px] text-sky-800 mt-0.5">
+                          {shopWalletBalance >= finalTotal
+                            ? `इस ऑर्डर (₹${finalTotal.toFixed(2)}) के लिए पर्याप्त बैलेंस उपलब्ध है।`
+                            : `अपर्याप्त बैलेंस। कृपया पहले Main या P2P वॉलेट से Shopping Wallet में फंड ट्रांसफर करें।`}
+                        </div>
+                      </div>
+                    </div>
+                    <Link
+                      href="/wallet"
+                      className="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-[11px] font-black shrink-0 text-center transition-colors"
+                    >
+                      Transfer to Shopping Wallet →
+                    </Link>
+                  </div>
+                )}
               </div>
             </div>
 
