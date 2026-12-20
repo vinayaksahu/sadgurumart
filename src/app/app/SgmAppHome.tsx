@@ -212,10 +212,7 @@ export default function SgmAppHome({
 
         {/* Shopping Wallet & Cashback Wallet Cards */}
         <div className="grid grid-cols-2 gap-2.5">
-          <Link
-            href="/wallet"
-            className="bg-white/10 backdrop-blur-md border border-sky-300/40 rounded-2xl p-3 block active:scale-[0.98] transition-transform"
-          >
+          <div className="bg-white/10 backdrop-blur-md border border-sky-300/40 rounded-2xl p-3">
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-200">
               <Wallet className="w-3.5 h-3.5 text-[#fef08a]" />
               <span>Shopping Wallet</span>
@@ -224,9 +221,9 @@ export default function SgmAppHome({
               ₹{(wallet.shopWalletBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <div className="text-[9px] text-sky-100/90 font-medium mt-0.5">
-              For Shopping &amp; Recharge →
+              For Shopping &amp; Recharge
             </div>
-          </Link>
+          </div>
 
           <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3">
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#fef08a]">
