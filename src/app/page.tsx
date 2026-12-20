@@ -20,7 +20,9 @@ import {
   PhoneCall, 
   MessageSquare,
   Lock,
-  ChevronRight
+  ChevronRight,
+  Download,
+  Smartphone
 } from 'lucide-react';
 
 export const revalidate = 60; // ISR: Ultra-fast cached responses, background revalidation every 60s
@@ -106,7 +108,7 @@ export default async function HomePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-7 space-y-6">
               {/* Member Registration & Distributor Login Buttons */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 w-full sm:w-auto">
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 w-full sm:w-auto">
                 <Link
                   href="/register"
                   className="w-full sm:w-auto px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-[#d4a359] via-[#fef08a] to-[#bc853c] text-[#0b2b1e] font-black text-sm sm:text-base shadow-xl shadow-[#d4a359]/25 hover:opacity-95 transition-all flex items-center justify-center gap-3 cursor-pointer text-center"
@@ -121,6 +123,15 @@ export default async function HomePage() {
                   <Users className="w-5 h-5 text-[#144732] shrink-0" />
                   <span>डिस्ट्रीब्यूटर लॉगिन</span>
                 </Link>
+                <a
+                  href="/sgm-mart.apk"
+                  download="SGM-Mart.apk"
+                  className="w-full sm:w-auto px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl bg-[#144732] hover:bg-[#0f3827] text-white border-2 border-[#d4a359]/60 font-black text-sm sm:text-base shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 text-center"
+                >
+                  <Smartphone className="w-5 h-5 text-[#fef08a] shrink-0" />
+                  <span>ऐप डाउनलोड करें (APK)</span>
+                  <Download className="w-4 h-4 text-[#fef08a] shrink-0" />
+                </a>
               </div>
 
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#144732]/10 border border-[#144732]/20 text-[#144732] text-xs font-black tracking-wide uppercase">
