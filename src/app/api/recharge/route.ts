@@ -56,7 +56,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const orderId = `SGM${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
+    // KwikAPI requires order_id to be 1 to 20 numeric digits only (no letters/prefix)
+    const orderId = `${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
 
     // 1. Verify wallet balance (Shopping Wallet, Cashback Wallet 5%, or Both) and deduct atomically
     const wallet = await prisma.wallet.findUnique({
