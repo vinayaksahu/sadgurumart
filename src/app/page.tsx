@@ -103,62 +103,62 @@ export default async function HomePage() {
       )}
 
       {/* Hero Section */}
-      <section className="relative pt-12 pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
+      <section className="relative pt-10 pb-16 sm:pt-14 sm:pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden bg-[#f6f4ee]">
         <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-7 space-y-6">
-              {/* Member Registration & Distributor Login Buttons */}
-              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 w-full sm:w-auto">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#e4dfd3] text-[#0f3a29] text-[11px] font-semibold tracking-wide">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                उत्पादों के साथ आत्मनिर्भर व्यापार का अवसर
+              </div>
+
+              <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-bold text-[#0f3a29] tracking-tight leading-[1.14]">
+                मार्केट रेट पर उपयोगी उत्पाद,{' '}
+                <span className="text-[#a67628]">स्मार्ट बचत और रिवार्ड्स</span>
+              </h1>
+
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+                किचन, पर्सनल केयर और स्वास्थ्यवर्धक आयुर्वेदिक उत्पादों की सीधी खरीदारी करें तथा SGM Mart के स्मार्ट शॉपिंग एवं डायरेक्ट सेलिंग पार्टनर रिवार्ड नेटवर्क का लाभ उठाएं।
+              </p>
+
+              {/* Clean, Balanced CTA Buttons */}
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
                 <Link
                   href="/register"
-                  className="w-full sm:w-auto px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-[#d4a359] via-[#fef08a] to-[#bc853c] text-[#0b2b1e] font-black text-sm sm:text-base shadow-xl shadow-[#d4a359]/25 hover:opacity-95 transition-all flex items-center justify-center gap-3 cursor-pointer text-center"
+                  className="px-6 py-3.5 rounded-xl bg-[#0f3a29] hover:bg-[#144732] text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center gap-2 text-center"
                 >
                   <span>आज ही मेंबर बनें (Start Now)</span>
-                  <ArrowRight className="w-5 h-5 shrink-0" />
+                  <ArrowRight className="w-4 h-4 shrink-0 text-[#c89a49]" />
                 </Link>
                 <Link
                   href="/login"
-                  className="w-full sm:w-auto px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-white border-2 border-[#144732]/20 text-[#144732] font-bold text-sm sm:text-base hover:bg-slate-50 transition-all flex items-center justify-center gap-2 shadow-sm text-center"
+                  className="px-6 py-3.5 rounded-xl bg-white border border-[#d8d1c2] hover:border-[#0f3a29] text-[#0f3a29] font-semibold text-sm transition-colors flex items-center justify-center gap-2 text-center"
                 >
-                  <Users className="w-5 h-5 text-[#144732] shrink-0" />
+                  <Users className="w-4 h-4 shrink-0" />
                   <span>डिस्ट्रीब्यूटर लॉगिन</span>
                 </Link>
                 <a
                   href="/sgm-mart.apk"
                   download="SGM-Mart.apk"
-                  className="w-full sm:w-auto px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl bg-[#144732] hover:bg-[#0f3827] text-white border-2 border-[#d4a359]/60 font-black text-sm sm:text-base shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 text-center"
+                  className="px-5 py-3.5 rounded-xl bg-[#f1ede3] hover:bg-[#e6e0d2] border border-[#d8d1c2] text-[#0f3a29] font-semibold text-sm transition-colors flex items-center justify-center gap-2 text-center"
                 >
-                  <Smartphone className="w-5 h-5 text-[#fef08a] shrink-0" />
-                  <span>ऐप डाउनलोड करें (APK)</span>
-                  <Download className="w-4 h-4 text-[#fef08a] shrink-0" />
+                  <Smartphone className="w-4 h-4 text-[#a67628] shrink-0" />
+                  <span>Android APK</span>
+                  <Download className="w-3.5 h-3.5 shrink-0" />
                 </a>
               </div>
 
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#144732]/10 border border-[#144732]/20 text-[#144732] text-xs font-black tracking-wide uppercase">
-                <span className="w-2 h-2 rounded-full bg-[#22c55e] animate-pulse" />
-                उत्पादों के साथ आत्मनिर्भर व्यापार का अवसर
-              </div>
-
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-[#144732] tracking-tight leading-[1.15]">
-                मार्केट रेट पर उपयोगी उत्पाद,{' '}
-                <span className="text-[#92580a]">स्मार्ट बचत और रिवार्ड्स!</span>
-              </h1>
-
-              <p className="text-lg text-slate-600 font-medium leading-relaxed max-w-2xl">
-                किचन, पर्सनल केयर, और स्वास्थ्यवर्धक आयुर्वेदिक उत्पादों की सीधी खरीदारी करें और SGM Mart के स्मार्ट शॉपिंग एवं डायरेक्ट सेलिंग पार्टनर रिवार्ड नेटवर्क का लाभ उठाएं।
-              </p>
-
-              {/* 4 Feature Badges */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-[#d8d0bf]/60">
+              {/* 4 Feature Highlights */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-[#e0dacb]">
                 {highlights.map((h, i) => {
                   const Icon = h.icon;
                   return (
                     <div key={i} className="space-y-1">
-                      <div className="flex items-center gap-1.5 text-xs font-black text-[#144732]">
-                        <Icon className="w-4 h-4 text-[#92580a] flex-shrink-0" />
-                        <span>{h.title}</span>
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#0f3a29]">
+                        <Icon className="w-3.5 h-3.5 text-[#a67628] flex-shrink-0" />
+                        <span className="leading-tight">{h.title}</span>
                       </div>
-                      <div className="text-[11px] text-slate-500 font-medium leading-tight">
+                      <div className="text-[11px] text-slate-500 leading-snug">
                         {h.subtitle}
                       </div>
                     </div>
@@ -167,56 +167,59 @@ export default async function HomePage() {
               </div>
             </div>
 
-            {/* Right Side Visual Showcase Card */}
+            {/* Right Side Refined Showcase Card */}
             <div id="rewards" className="lg:col-span-5">
-              <div className="bg-gradient-to-br from-[#144732] to-[#0b2b1e] border-4 border-[#d4a359] rounded-3xl p-8 text-white shadow-2xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-40 h-40 bg-[#d4a359]/15 blur-3xl rounded-full pointer-events-none" />
-
-                <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
-                  <div className="text-xs uppercase tracking-widest text-[#fef08a] font-black">
-                    CUSTOMER &amp; PARTNER REWARDS
+              <div className="bg-[#0f3a29] border border-[#c89a49]/50 rounded-2xl p-6 sm:p-7 text-white shadow-lg">
+                <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-5">
+                  <div className="text-[11px] uppercase tracking-widest text-[#fef08a] font-semibold">
+                    Customer &amp; Partner Rewards
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-[#d4a359] text-[#144732] text-xs font-black">
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-100 text-[10px] font-semibold">
                     स्मार्ट खरीदारी
                   </span>
                 </div>
 
-                <div className="space-y-4">
-                  <div className="bg-white/10 rounded-2xl p-4 border border-white/10 flex justify-between items-center">
+                <div className="space-y-3">
+                  <div className="bg-white/[0.06] rounded-xl p-4 border border-white/10 flex justify-between items-center gap-3">
                     <div>
-                      <div className="text-xs text-slate-300 font-medium">रिटेल बचत एवं डिस्काउंट</div>
-                      <div className="text-xl font-black text-white">5% - 50% Retail Profit</div>
+                      <div className="text-[11px] text-slate-300">रिटेल बचत एवं डिस्काउंट</div>
+                      <div className="text-lg sm:text-xl font-bold text-white tabular-nums mt-0.5">
+                        5% – 50% Retail Profit
+                      </div>
                     </div>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 shrink-0">
                       सीधी बचत
                     </span>
                   </div>
 
-                  <div className="bg-white/10 rounded-2xl p-4 border border-white/10 flex justify-between items-center">
+                  <div className="bg-white/[0.06] rounded-xl p-4 border border-white/10 flex justify-between items-center gap-3">
                     <div>
-                      <div className="text-xs text-slate-300 font-medium">सेल्फ परचेस कैशबैक</div>
-                      <div className="text-xl font-black text-white">10% BV Cashback</div>
+                      <div className="text-[11px] text-slate-300">सेल्फ परचेस कैशबैक</div>
+                      <div className="text-lg sm:text-xl font-bold text-white tabular-nums mt-0.5">
+                        10% BV Cashback
+                      </div>
                     </div>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 shrink-0">
                       हर खरीदारी पर
                     </span>
                   </div>
 
-                  <div className="bg-white/10 rounded-2xl p-4 border border-white/10 flex justify-between items-center">
+                  <div className="bg-white/[0.06] rounded-xl p-4 border border-white/10 flex justify-between items-center gap-3">
                     <div>
-                      <div className="text-xs text-slate-300 font-medium">पार्टनर सेल्स टर्नओवर इंसेंटिव</div>
-                      <div className="text-2xl font-black text-[#fef08a]">टीम टर्नओवर रिवार्ड्स</div>
+                      <div className="text-[11px] text-slate-300">पार्टनर सेल्स टर्नओवर इंसेंटिव</div>
+                      <div className="text-lg sm:text-xl font-bold text-[#fef08a] mt-0.5">
+                        टीम टर्नओवर रिवार्ड्स
+                      </div>
                     </div>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-yellow-400/20 text-yellow-200">
-                      डायरेक्ट सेलिंग 2021
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/10 text-slate-200 shrink-0">
+                      DS Rules 2021
                     </span>
                   </div>
                 </div>
 
-                <div className="mt-6 pt-5 border-t border-white/10 text-center">
-                  <div className="text-xs font-bold text-slate-300">
-                    आधिकारिक पोर्टल: <span className="text-[#fef08a] font-black">www.sadgurumart.com</span>
-                  </div>
+                <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-slate-300">
+                  <span>आधिकारिक पोर्टल</span>
+                  <span className="text-[#fef08a] font-semibold">www.sadgurumart.com</span>
                 </div>
               </div>
             </div>
@@ -225,30 +228,34 @@ export default async function HomePage() {
       </section>
 
       {/* 9 Categories Section */}
-      <section id="categories" className="py-16 bg-white border-y border-[#e8e3d5]">
+      <section id="categories" className="py-16 bg-white border-y border-[#e4dfd3]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <span className="text-xs uppercase tracking-[0.2em] text-[#92580a] font-extrabold">
-              COMPREHENSIVE SEGMENTS
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <span className="text-[11px] uppercase tracking-[0.18em] text-[#a67628] font-semibold">
+              Comprehensive Segments
             </span>
-            <h2 className="text-3xl font-black text-[#144732] mt-1">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0f3a29] tracking-tight mt-1">
               एक ही प्लेटफ़ॉर्म पर 9 प्रमुख प्रोडक्ट कैटेगरी
             </h2>
             <p className="text-sm text-slate-600 mt-2">
-              दैनिक जीवन में इस्तेमाल होने वाले ब्रांडेड गुणवत्ता युक्त उत्पाद मार्केट कॉम्पिटिटिव दरों पर उपलब्ध।
+              दैनिक जीवन में इस्तेमाल होने वाले गुणवत्ता युक्त उत्पाद मार्केट कॉम्पिटिटिव दरों पर उपलब्ध।
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {categories.map((c, i) => (
-              <div 
+              <div
                 key={i}
-                className="p-6 rounded-2xl bg-[#faf8f4] border border-[#e8e3d5] hover:border-[#144732]/40 transition-all hover:shadow-md"
+                className="p-5 rounded-2xl bg-[#faf9f5] border border-[#e4dfd3] hover:border-[#0f3a29]/40 transition-colors flex items-start gap-4"
               >
-                <div className="text-3xl mb-3">{c.icon}</div>
-                <h3 className="text-lg font-black text-[#144732]">{c.name}</h3>
-                <div className="text-xs font-bold text-[#92580a] mt-0.5">{c.count}</div>
-                <p className="text-xs text-slate-600 mt-2 font-medium leading-relaxed">{c.desc}</p>
+                <div className="w-11 h-11 rounded-xl bg-white border border-[#e4dfd3] flex items-center justify-center text-2xl shrink-0">
+                  {c.icon}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-[#0f3a29]">{c.name}</h3>
+                  <div className="text-xs font-semibold text-[#a67628] mt-0.5">{c.count}</div>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{c.desc}</p>
+                </div>
               </div>
             ))}
           </div>

@@ -277,6 +277,102 @@ export default function RechargeCommissionTab({ value, onChange }: Props) {
         </button>
       </div>
 
+      {/* Cashback Wallet Monthly Recharge Policy Card */}
+      <div className="bg-white rounded-2xl border border-[#e4dfd3] p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h3 className="text-sm sm:text-base font-bold text-[#0f3a29] tracking-tight">
+              Cashback Wallet रिचार्ज उपयोग नियम (Monthly Policy)
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              नियंत्रित करें कि रिचार्ज में Cashback Wallet कब, कितना %, और महीने में कितनी बार उपयोग हो सकता है। (स्टोर रीपरचेस इससे प्रभावित नहीं होता)
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none shrink-0">
+            <span className="text-xs font-semibold text-slate-700">
+              {config.cashbackPolicy.enabled ? 'रिचार्ज पर चालू (ON)' : 'रिचार्ज पर बंद (OFF)'}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={config.cashbackPolicy.enabled}
+              onClick={() =>
+                onChange({
+                  ...config,
+                  cashbackPolicy: {
+                    ...config.cashbackPolicy,
+                    enabled: !config.cashbackPolicy.enabled,
+                  },
+                })
+              }
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                config.cashbackPolicy.enabled ? 'bg-[#144732]' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  config.cashbackPolicy.enabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              अधिकतम Cashback उपयोग (%)
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="0.5"
+              value={config.cashbackPolicy.maxPercent}
+              onChange={(e) => {
+                const val = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                onChange({
+                  ...config,
+                  cashbackPolicy: { ...config.cashbackPolicy, maxPercent: val },
+                });
+              }}
+              disabled={!config.cashbackPolicy.enabled}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-[#144732] focus:outline-none text-sm font-bold text-slate-900 bg-[#faf8f4] disabled:opacity-50 tabular-nums"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              प्रति माह अधिकतम बार (0 = असीमित, 1 = महीने में 1 बार)
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={config.cashbackPolicy.monthlyUsageLimit}
+              onChange={(e) => {
+                const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+                onChange({
+                  ...config,
+                  cashbackPolicy: { ...config.cashbackPolicy, monthlyUsageLimit: val },
+                });
+              }}
+              disabled={!config.cashbackPolicy.enabled}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-[#144732] focus:outline-none text-sm font-bold text-slate-900 bg-[#faf8f4] disabled:opacity-50 tabular-nums"
+            />
+          </div>
+
+          <div className="px-3.5 py-2.5 rounded-xl bg-[#f6f4ee] border border-[#e4dfd3] text-xs text-slate-700 leading-snug">
+            <span className="font-semibold text-[#0f3a29]">सक्रिय नियम: </span>
+            {!config.cashbackPolicy.enabled || config.cashbackPolicy.maxPercent <= 0
+              ? 'रिचार्ज पर Cashback Wallet उपयोग बंद है। सभी रिचार्ज केवल Shopping Wallet से होंगे।'
+              : config.cashbackPolicy.monthlyUsageLimit === 0
+                ? `हर रिचार्ज पर अधिकतम ${config.cashbackPolicy.maxPercent}% Cashback Wallet उपयोग होगा।`
+                : `एक कैलेंडर महीने में केवल ${config.cashbackPolicy.monthlyUsageLimit} बार (अधिकतम ${config.cashbackPolicy.maxPercent}%) Cashback Wallet उपयोग होगा; उसके बाद 100% Shopping Wallet लगेगा।`}
+          </div>
+        </div>
+      </div>
+
       {/* Header & Reset */}
       <div className="bg-gradient-to-r from-[#144732] to-[#0b2b1e] text-white rounded-3xl p-6 shadow-md border border-[#d4a359]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

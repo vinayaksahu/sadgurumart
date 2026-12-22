@@ -33,9 +33,11 @@ import { getSystemSettings } from '@/lib/settings';
 import AdminNoticeBanner from '@/components/AdminNoticeBanner';
 import AdminPopupModal from '@/components/AdminPopupModal';
 import AdminViewBanner from '@/components/AdminViewBanner';
+import MemberIncomeAnalytics from '@/components/analytics/MemberIncomeAnalytics';
 import { getEffectiveMemberAuth } from '@/lib/auth/session';
 import { getUserTeamCounts, getUserTeamVolumes } from '@/lib/mlm/teamUtils';
 import { syncUserRank } from '@/lib/mlm/rankEngine';
+import { RAW_INCOME_TRANSACTION_TYPES } from '@/lib/mlm/incomeCategories';
 
 export default async function DashboardPage({
   searchParams,
@@ -71,6 +73,7 @@ export default async function DashboardPage({
     id: '',
     mainBalance: 0,
     p2pBalance: 0,
+    shopWalletBalance: 0,
     shoppingBalance: 0,
     holdBalance: 0,
     autoPoolReserve: 0,
@@ -246,8 +249,13 @@ export default async function DashboardPage({
   const [walletTransactions, teamCounts, teamVolumes, userPaidOrders] = await Promise.all([
     user.wallet?.id
       ? prisma.walletTransaction.findMany({
-          where: { walletId: user.wallet.id, walletScope: 'MAIN' },
-          select: { type: true, amount: true, referenceId: true, remarks: true },
+          where: {
+            walletId: user.wallet.id,
+            walletScope: 'MAIN',
+            type: { in: [...RAW_INCOME_TRANSACTION_TYPES] as any },
+          },
+          select: { type: true, amount: true, referenceId: true, remarks: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
         })
       : Promise.resolve([]),
     getUserTeamCounts(user.id),
@@ -342,25 +350,26 @@ export default async function DashboardPage({
     { label: 'Cash Wallet Balance', value: `₹${wallet.mainBalance.toFixed(2)}`, gradient: 'from-[#06b6d4] to-[#0284c7]', icon: IndianRupee },
   ];
 
+  const serializedIncomeTxs = walletTransactions.map((t) => ({
+    type: t.type,
+    amount: t.amount,
+    referenceId: t.referenceId,
+    remarks: t.remarks,
+    createdAt: t.createdAt.toISOString(),
+  }));
+
+  const pvTotalForBar = Math.max(1, teamVolumes.totalLeftPV + teamVolumes.totalRightPV);
+  const leftPvPct = Math.round((teamVolumes.totalLeftPV / pvTotalForBar) * 100);
+  const rightPvPct = 100 - leftPvPct;
+
   return (
-    <div className="min-h-screen bg-[#f8f6f0] text-[#1f2937] font-sans flex flex-col">
+    <div className="min-h-screen bg-[#f6f4ee] text-slate-800 font-sans flex flex-col">
       {auth.isAdminActive && (
         <AdminViewBanner userCode={user.userCode} userName={user.name} />
       )}
       <MemberNavbar user={user} />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 w-full space-y-6 sm:space-y-8">
-        {/* Dashboard Top Greeting Banner (Matches Member Portal Mobile UI) */}
-        <div className="bg-gradient-to-r from-[#d9381e] via-[#e25822] to-[#ea580c] rounded-3xl p-5 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Dashboard</h1>
-            <p className="text-xs sm:text-sm text-white/95 font-medium mt-0.5">Welcome, {user.name} ({user.userCode})</p>
-          </div>
-          <div className="text-xs font-bold bg-white/20 px-3 py-1.5 rounded-xl text-white flex items-center gap-1.5 shadow-xs">
-            <Home className="w-4 h-4" />
-            <span>&gt; Dashboard</span>
-          </div>
-        </div>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 flex-1 w-full space-y-6">
         {/* Admin Notice Banner (If enabled by Admin) */}
         {settings.noticeEnabled && (
           <AdminNoticeBanner
@@ -385,508 +394,341 @@ export default async function DashboardPage({
           />
         )}
 
-        {/* User Identity & Rank Header */}
-        <div className="bg-gradient-to-r from-[#144732] to-[#0b2b1e] border-2 border-[#d4a359] rounded-3xl p-5 sm:p-8 text-white shadow-xl relative overflow-hidden w-full max-w-full">
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative z-10 w-full min-w-0">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 w-full min-w-0">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/10 border-2 border-[#d4a359] flex items-center justify-center font-black text-2xl text-[#fef08a] shadow-md shrink-0">
+        {/* Executive Member Identity Header */}
+        <section className="bg-[#0f3a29] border border-[#c89a49]/40 rounded-2xl p-5 sm:p-7 text-white shadow-sm w-full max-w-full">
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 w-full min-w-0">
+            <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 w-full min-w-0">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white/10 border border-[#c89a49]/60 flex items-center justify-center font-bold text-xl text-[#fef08a] shrink-0">
                 {user.name.charAt(0).toUpperCase()}
               </div>
-              <div className="min-w-0 flex-1 w-full">
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  <h1 className="text-xl sm:text-3xl font-black tracking-tight break-words">{user.name}</h1>
-                  <span className={`px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-black uppercase tracking-wider ${
-                    user.isActive ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-slate-900'
-                  }`}>
-                    {user.isActive ? 'Active Member' : 'Pending Activation'}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight break-words">
+                    {user.name}
+                  </h1>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border ${
+                      user.isActive
+                        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30'
+                        : 'bg-amber-500/20 text-amber-200 border-amber-400/30'
+                    }`}
+                  >
+                    {user.isActive ? 'Active' : 'Inactive'}
                   </span>
                 </div>
-                <div className="text-xs text-slate-300 font-semibold mt-1.5 flex flex-wrap items-center gap-2 sm:gap-3">
-                  <span>Member ID: <strong className="text-[#fef08a] font-mono">{user.userCode}</strong></span>
-                  <span>•</span>
+                <div className="text-xs text-slate-300 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>
+                    ID: <strong className="text-[#fef08a] font-mono">{user.userCode}</strong>
+                  </span>
                   <Link
                     href="/rewards"
-                    className="inline-flex items-center gap-1 hover:underline text-emerald-300 group font-bold"
-                    title="View Rank & Lifestyle Rewards"
+                    className="inline-flex items-center gap-1 hover:text-white text-emerald-200 font-medium"
                   >
-                    <Award className="w-3.5 h-3.5 text-[#fef08a]" />
-                    <span>Rank: <strong className="text-[#fef08a]">{user.rank.replace('_', ' ')}</strong> (रिवार्ड्स देखें →)</span>
+                    <Award className="w-3.5 h-3.5 text-[#c89a49]" />
+                    <span>{user.rank.replace(/_/g, ' ')}</span>
                   </Link>
-                  <span>•</span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/10 text-[#fef08a] border border-[#d4a359]/30 font-bold">
-                    <span>Package:</span>
-                    <strong className="text-white font-mono font-black">{user.isActive ? `${activePackagePV} PV` : 'None (Inactive)'}</strong>
+                  <span className="tabular-nums">
+                    Pkg: <strong className="text-white">{user.isActive ? `${activePackagePV} PV` : '0 PV'}</strong>
                   </span>
-                  <span>•</span>
-                  <span>KYC: <strong className={isKYCApproved ? 'text-emerald-300' : 'text-amber-300'}>
-                    {user.kycDetail?.status || 'NOT SUBMITTED'}
-                  </strong></span>
+                  <span>
+                    KYC:{' '}
+                    <strong className={isKYCApproved ? 'text-emerald-300' : 'text-amber-300'}>
+                      {user.kycDetail?.status || 'NOT SUBMITTED'}
+                    </strong>
+                  </span>
                   {user.sponsor && (
-                    <>
-                      <span>•</span>
-                      <span>Sponsor: {user.sponsor.name} ({user.sponsor.userCode})</span>
-                    </>
+                    <span className="text-slate-300/90">
+                      Sponsor: {user.sponsor.name} ({user.sponsor.userCode})
+                    </span>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Quick Action Buttons */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
+            {/* Clean Quick Actions */}
+            <div className="grid grid-cols-2 lg:flex lg:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
               <Link
                 href="/wallet?action=add-fund"
-                className="w-full lg:w-auto px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs transition-transform hover:scale-[1.02] flex items-center justify-center gap-2 shadow-xl border border-emerald-300 text-center"
+                className="px-3.5 py-2.5 rounded-xl bg-[#c89a49] hover:bg-[#b58738] text-[#0b2b1e] font-bold text-xs transition-colors flex items-center justify-center gap-1.5 text-center"
               >
-                <PlusCircle className="w-4 h-4 text-emerald-100 shrink-0" />
-                <span>फ़ंड जोड़ें (Add Fund via UPI / Bank)</span>
+                <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>Add Fund</span>
+              </Link>
+              <Link
+                href="/recharge"
+                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 text-center"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-[#fef08a] shrink-0" />
+                <span>Recharge</span>
               </Link>
               <Link
                 href="/wallet"
-                className="w-full lg:w-auto px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl bg-[#d4a359] hover:bg-[#bc853c] text-[#0b2b1e] font-black text-xs transition-colors flex items-center justify-center gap-2 shadow-md text-center"
+                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 text-center"
               >
-                <Wallet className="w-4 h-4 text-[#0b2b1e] shrink-0" />
-                <span>वॉलेट हब व P2P (Wallet Hub)</span>
-              </Link>
-              <Link
-                href="/orders"
-                className="w-full lg:w-auto px-4 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 text-center"
-              >
-                <ShoppingBag className="w-4 h-4 text-[#fef08a] shrink-0" />
-                <span>My Orders</span>
+                <Wallet className="w-3.5 h-3.5 text-slate-200 shrink-0" />
+                <span>Wallets</span>
               </Link>
               <Link
                 href="/kyc"
-                className="w-full lg:w-auto px-4 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 text-center"
+                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 text-center"
               >
-                <Building className="w-4 h-4 text-[#fef08a] shrink-0" />
-                <span>Bank & KYC</span>
+                <Building className="w-3.5 h-3.5 text-slate-200 shrink-0" />
+                <span>Bank &amp; KYC</span>
               </Link>
             </div>
           </div>
 
-          {/* Referral Link Copy Bar */}
-          <div className="mt-5 pt-4 sm:mt-6 sm:pt-5 border-t border-white/10 w-full min-w-0">
-            <DashboardCopyBox userCode={user.userCode} />
-          </div>
-        </div>
-
-        {/* Performance & Live Incomes Section (1-Column on Mobile, responsive grid on desktop) */}
-        <div>
-          <div className="flex items-center justify-between mb-3 sm:mb-4">
-            <h2 className="text-base sm:text-lg font-black text-slate-800 flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-[#144732]" />
-              <span>लाइव इनकम व टीम परफॉरमेंस (Live Incomes & Team)</span>
-            </h2>
-            <Link href="/payout" className="text-xs font-bold text-[#144732] hover:underline">
-              विस्तृत लेजर देखें →
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
-            {performanceCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.label}
-                  className="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-slate-100 flex items-center gap-4 hover:shadow-md transition-all group"
-                >
-                  <div
-                    className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${card.gradient} flex items-center justify-center text-white shadow-sm shrink-0 group-hover:scale-105 transition-transform`}
-                  >
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-lg sm:text-xl font-black text-slate-800 tracking-tight truncate">
-                      {card.value}
-                    </div>
-                    <div className="text-xs font-semibold text-slate-500 mt-0.5 truncate">
-                      {card.label}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 4 Multi-Wallet Overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {/* Main Wallet */}
-          <div className="bg-white border-2 border-[#144732]/30 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                <span>1. Main Wallet (विड्रॉल)</span>
-                <Wallet className="w-4 h-4 text-[#144732]" />
-              </div>
-              <div className="text-3xl font-black text-[#144732]">
-                ₹{wallet.mainBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-1">
-                साप्ताहिक बैंक ट्रांसफर व P2P हेतु
-              </div>
+          <div className="mt-5 pt-4 border-t border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex-1 min-w-0">
+              <DashboardCopyBox userCode={user.userCode} />
             </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#144732]">
-              <Link href="/wallet" className="text-[#144732] hover:underline">P2P में भेजें</Link>
-              <Link href="/wallet" className="text-[#92580a] hover:underline">बैंक विड्रॉल →</Link>
-            </div>
-          </div>
-
-          {/* P2P Wallet */}
-          <div className="bg-white border-2 border-[#92580a]/40 rounded-3xl p-6 shadow-sm flex flex-col justify-between bg-gradient-to-b from-white to-[#fdfaf3]">
-            <div>
-              <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                <span>2. P2P Wallet (ट्रांसफर)</span>
-                <ArrowLeftRight className="w-4 h-4 text-[#92580a]" />
-              </div>
-              <div className="text-3xl font-black text-[#92580a]">
-                ₹{wallet.p2pBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-1">
-                सदस्य ट्रांसफर व आईडी एक्टिवेशन
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#92580a]">
-              <Link href="/wallet" className="text-[#144732] hover:underline">आईडी एक्टिवेट करें</Link>
-              <Link href="/wallet" className="hover:underline">P2P भेजें →</Link>
-            </div>
-          </div>
-
-          {/* Cashback / Shopping Wallet */}
-          <div className="bg-white border-2 border-[#d4a359]/30 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                <span>3. Cashback Wallet (कैशबैक वॉलेट)</span>
-                <ShoppingBag className="w-4 h-4 text-[#92580a]" />
-              </div>
-              <div className="text-3xl font-black text-[#92580a]">
-                ₹{wallet.shoppingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-1">
-                1st टाइम जॉइनिंग पर 100% कैशबैक • रीपरचेस पर 5% उपयोग
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#92580a]">
-              <Link href="/recharge" className="text-emerald-700 hover:underline">Recharge (रिचार्ज करें) →</Link>
-              <Link href="/store" className="hover:underline">Shop (5% Off) →</Link>
-            </div>
-          </div>
-
-          {/* AutoPool Reserve */}
-          <div className="bg-white border border-[#e8e3d5] rounded-3xl p-6 shadow-sm flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                <span>4. AutoPool Reserve (अपग्रेड)</span>
-                <Layers className="w-4 h-4 text-purple-600" />
-              </div>
-              <div className="text-3xl font-black text-slate-800">
-                ₹{wallet.autoPoolReserve.toLocaleString('en-IN')}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-1">
-                अगले लेवल अपग्रेड हेतु रिज़र्व
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-purple-700">
-              <span>7 लेवल्स 2x2</span>
-              <Link href="/autopool" className="hover:underline">View Status →</Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Team Binary Volume & Repurchase Hub (Left & Right PV and BV + Self BV) */}
-        <div className="bg-white border-2 border-[#144732]/20 rounded-3xl p-5 sm:p-7 shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-            <div>
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-[#144732]/10 text-[#144732] flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5" />
-                </div>
-                <h2 className="text-lg sm:text-xl font-black text-slate-800">
-                  टीम बाइनरी वॉल्यूम स्थिति (Team Left & Right Volume)
-                </h2>
-              </div>
-              <p className="text-xs text-slate-500 mt-1 ml-11">
-                लेफ्ट-राइट टीम वॉल्यूम (PV व BV) एवं स्वयं की रीपरचेस खरीदारी (Self BV) का लाइव विवरण
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
-                10% 1:1 मैचिंग अनुपात
-              </span>
-              <Link
-                href="/genealogy/binary"
-                className="text-xs font-black text-[#144732] hover:underline flex items-center gap-1"
-              >
-                <span>बाइनरी ट्री देखें →</span>
-              </Link>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
-            {/* LEFT TEAM VOLUME CARD */}
-            <div className="bg-gradient-to-br from-[#f0fdf4] to-white border-2 border-emerald-300/80 rounded-2xl p-5 shadow-xs relative overflow-hidden">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="text-xs font-black text-emerald-900 uppercase tracking-wider">
-                    LEFT TEAM (लेफ्ट विंग)
-                  </span>
-                </div>
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                  {teamCounts.leftTeamCount} सदस्य
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                <div className="bg-white/90 p-3.5 rounded-xl border border-emerald-200 shadow-2xs">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    Total Left PV (कुल एक्टिवेशन PV)
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black text-emerald-900 mt-0.5">
-                    {teamVolumes.totalLeftPV.toLocaleString('en-IN')} <span className="text-sm font-bold text-emerald-700">PV</span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-                    <span>Carry Forward:</span>
-                    <strong className="text-emerald-800 font-mono font-bold">{teamVolumes.leftCarryPV.toLocaleString('en-IN')} PV</strong>
-                  </div>
-                </div>
-
-                <div className="bg-white/90 p-3.5 rounded-xl border border-emerald-200 shadow-2xs">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    Total Left BV (कुल रीपरचेस BV)
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black text-[#92580a] mt-0.5">
-                    {teamVolumes.leftBV.toLocaleString('en-IN')} <span className="text-sm font-bold text-[#92580a]">BV</span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-1">
-                    लेफ्ट टीम की संपूर्ण स्टोर खरीदारी का BV
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT TEAM VOLUME CARD */}
-            <div className="bg-gradient-to-br from-[#eff6ff] to-white border-2 border-blue-300/80 rounded-2xl p-5 shadow-xs relative overflow-hidden">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-blue-500 animate-pulse" />
-                  <span className="text-xs font-black text-blue-900 uppercase tracking-wider">
-                    RIGHT TEAM (राइट विंग)
-                  </span>
-                </div>
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                  {teamCounts.rightTeamCount} सदस्य
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                <div className="bg-white/90 p-3.5 rounded-xl border border-blue-200 shadow-2xs">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    Total Right PV (कुल एक्टिवेशन PV)
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black text-blue-900 mt-0.5">
-                    {teamVolumes.totalRightPV.toLocaleString('en-IN')} <span className="text-sm font-bold text-blue-700">PV</span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-                    <span>Carry Forward:</span>
-                    <strong className="text-blue-800 font-mono font-bold">{teamVolumes.rightCarryPV.toLocaleString('en-IN')} PV</strong>
-                  </div>
-                </div>
-
-                <div className="bg-white/90 p-3.5 rounded-xl border border-blue-200 shadow-2xs">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    Total Right BV (कुल रीपरचेस BV)
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black text-[#92580a] mt-0.5">
-                    {teamVolumes.rightBV.toLocaleString('en-IN')} <span className="text-sm font-bold text-[#92580a]">BV</span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-1">
-                    राइट टीम की संपूर्ण स्टोर खरीदारी का BV
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* SELF REPURCHASE CARD */}
-            <div className="bg-gradient-to-br from-[#faf5ff] to-white border-2 border-purple-300/80 rounded-2xl p-5 shadow-xs relative overflow-hidden flex flex-col justify-between">
+            <div className="flex items-center gap-5 text-xs shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-white/10">
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-full bg-purple-600 animate-pulse" />
-                    <span className="text-xs font-black text-purple-900 uppercase tracking-wider">
-                      SELF REPURCHASE (स्वयं खरीदारी)
-                    </span>
-                  </div>
-                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800">
-                    {selfRepurchaseCount} ऑर्डर
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="bg-white/90 p-3.5 rounded-xl border border-purple-200 shadow-2xs">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Self Repurchase BV (स्वयं का रीपरचेस BV)
-                    </div>
-                    <div className="text-2xl sm:text-3xl font-black text-purple-900 mt-0.5">
-                      {selfRepurchaseBV.toLocaleString('en-IN')} <span className="text-sm font-bold text-purple-700">BV</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-                      <span>कैशबैक दर:</span>
-                      <strong className="text-purple-800 font-bold">10% Self BV (12:01 AM)</strong>
-                    </div>
-                  </div>
-
-                  <div className="bg-white/90 p-3.5 rounded-xl border border-purple-200 shadow-2xs">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Total Purchased Amount (कुल खरीदारी राशि)
-                    </div>
-                    <div className="text-2xl sm:text-3xl font-black text-[#92580a] mt-0.5">
-                      ₹{selfRepurchaseAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">
-                      स्वयं की सफल स्टोर रीपरचेस खरीदारी
-                    </div>
-                  </div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">All-Time Earned</div>
+                <div className="text-lg font-bold text-[#fef08a] tabular-nums">
+                  ₹{wallet.totalEarned.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               </div>
-
-              <div className="mt-4 pt-3 border-t border-purple-100 flex items-center justify-between text-xs font-bold text-purple-900">
-                <span>स्टोर रीपरचेस</span>
-                <Link href="/products" className="hover:underline text-purple-700 flex items-center gap-1">
-                  <span>शॉपिंग करें →</span>
-                </Link>
-              </div>
-            </div>
-
-            {/* MATCHING & VOLUME SUMMARY */}
-            <div className="bg-gradient-to-br from-[#fdfaf3] to-white border-2 border-[#d4a359]/70 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+              <div className="h-8 w-px bg-white/15" />
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-xs font-black text-[#92580a] uppercase tracking-wider">
-                    MATCHING & TEAM TOTALS
-                  </span>
-                  <Award className="w-4 h-4 text-[#92580a]" />
-                </div>
-
-                <div className="space-y-3">
-                  <div className="bg-white/90 p-3.5 rounded-xl border border-amber-200 shadow-2xs">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Total Matched PV (कुल मैचिंग पेड)
-                    </div>
-                    <div className="text-2xl sm:text-3xl font-black text-[#144732] mt-0.5">
-                      {teamVolumes.totalMatchedPV.toLocaleString('en-IN')} <span className="text-sm font-bold text-[#144732]">PV</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-                      <span>मैचिंग इनकम:</span>
-                      <strong className="text-emerald-700 font-bold">₹{getSum(['BINARY_MATCHING']).toFixed(2)}</strong>
-                    </div>
-                  </div>
-
-                  <div className="bg-white/90 p-3.5 rounded-xl border border-amber-200 shadow-2xs">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Total Team BV (कुल रीपरचेस बिजनेस)
-                    </div>
-                    <div className="text-2xl sm:text-3xl font-black text-[#92580a] mt-0.5">
-                      {teamVolumes.totalTeamBV.toLocaleString('en-IN')} <span className="text-sm font-bold text-[#92580a]">BV</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-                      <span>लेफ्ट + राइट:</span>
-                      <strong className="text-slate-700 font-mono">{teamVolumes.leftBV} L : {teamVolumes.rightBV} R</strong>
-                    </div>
-                  </div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">Total Team</div>
+                <div className="text-lg font-bold text-white tabular-nums">
+                  {totalTeamCount.toLocaleString('en-IN')}
                 </div>
               </div>
-
-              <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between text-xs font-bold text-[#144732]">
-                <span>1:1 बाइनरी सिस्टम</span>
-                <Link href="/genealogy/binary" className="hover:underline text-[#92580a]">
-                  संपूर्ण ट्री खोलें →
-                </Link>
+              <div className="h-8 w-px bg-white/15" />
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">Direct</div>
+                <div className="text-lg font-bold text-white tabular-nums">
+                  {directTeamCount}
+                  <span className="text-[11px] font-medium text-emerald-300 ml-1">
+                    ({teamCounts.activeDirectCount})
+                  </span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* 5 Feature Action Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
-          <Link
-            href="/rewards"
-            className="p-6 rounded-3xl bg-gradient-to-br from-white to-amber-50/40 border-2 border-amber-300 hover:border-[#92580a] shadow-sm hover:shadow-md transition-all group block"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-[#92580a] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <Award className="w-6 h-6" />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <h3 className="font-black text-base text-slate-900">Rank & Rewards</h3>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#d4a359] text-slate-950">3% Pool</span>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              15 रैंक पदनाम, कार, बाइक, टूर, नकद व 4 लाइफस्टाइल फंड्स।
-            </p>
-          </Link>
-
-          <Link
-            href="/genealogy/binary"
-            className="p-6 rounded-3xl bg-white border border-[#e8e3d5] hover:border-[#144732] shadow-sm hover:shadow-md transition-all group block"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-[#eaf5ed] text-[#144732] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <Users className="w-6 h-6" />
-            </div>
-            <h3 className="font-black text-base text-[#144732]">Binary Genealogy</h3>
-            <p className="text-xs text-slate-500 mt-1">
-              लेफ्ट व राइट डाउनलाइन ट्री एवं लाइव मैचिंग स्थिति।
-            </p>
-          </Link>
-
-          <Link
-            href="/autopool"
-            className="p-6 rounded-3xl bg-white border border-[#e8e3d5] hover:border-purple-600 shadow-sm hover:shadow-md transition-all group block"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <Layers className="w-6 h-6" />
-            </div>
-            <h3 className="font-black text-base text-purple-900">AutoPool Status</h3>
-            <p className="text-xs text-slate-500 mt-1">
-              ऑल इंडिया कम्युनिटी पूल पोजीशन एवं स्टेटस विवरण।
-            </p>
-          </Link>
-
+        {/* 5-Wallet Strip (Clean Hairline Financial Cards) */}
+        <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           <Link
             href="/payout"
-            className="p-6 rounded-3xl bg-white border border-[#e8e3d5] hover:border-[#92580a] shadow-sm hover:shadow-md transition-all group block"
+            className="bg-white border border-[#e4dfd3] hover:border-[#144732] rounded-2xl p-4 shadow-xs transition-colors flex flex-col justify-between"
           >
-            <div className="w-12 h-12 rounded-2xl bg-[#fdfaf3] text-[#92580a] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <Wallet className="w-6 h-6" />
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span>Main Wallet</span>
+              <Wallet className="w-3.5 h-3.5 text-[#144732]" />
             </div>
-            <h3 className="font-black text-base text-[#92580a]">Payout & Ledger</h3>
-            <p className="text-xs text-slate-500 mt-1">
-              बैंक विड्रॉल अनुरोध, 5% + 5% कटौती एवं पूरा लेजर।
-            </p>
+            <div className="text-xl font-bold text-[#0f3a29] mt-2 tabular-nums">
+              ₹{wallet.mainBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-1">Bank payout &amp; transfer</div>
+          </Link>
+
+          <Link
+            href="/wallet"
+            className="bg-white border border-[#e4dfd3] hover:border-[#a67628] rounded-2xl p-4 shadow-xs transition-colors flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span>P2P Wallet</span>
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[#a67628]" />
+            </div>
+            <div className="text-xl font-bold text-slate-900 mt-2 tabular-nums">
+              ₹{wallet.p2pBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-1">Transfers &amp; activation</div>
           </Link>
 
           <Link
             href="/recharge"
-            className="p-6 rounded-3xl bg-white border border-[#e8e3d5] hover:border-emerald-600 shadow-sm hover:shadow-md transition-all group block"
+            className="bg-white border border-[#e4dfd3] hover:border-[#0f766e] rounded-2xl p-4 shadow-xs transition-colors flex flex-col justify-between"
           >
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <Smartphone className="w-6 h-6" />
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span>Shopping Wallet</span>
+              <Smartphone className="w-3.5 h-3.5 text-[#0f766e]" />
             </div>
-            <div className="flex items-center gap-2">
-              <h3 className="font-black text-base text-emerald-900">Utility Recharge</h3>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">शीघ्र</span>
+            <div className="text-xl font-bold text-[#0f766e] mt-2 tabular-nums">
+              ₹{(wallet.shopWalletBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              मोबाइल व टीवी रिचार्ज सेवा शीघ्र प्रारंभ की जा रही है।
-            </p>
+            <div className="text-[11px] text-slate-500 mt-1">Store &amp; live recharge</div>
           </Link>
-        </div>
+
+          <Link
+            href="/store"
+            className="bg-white border border-[#e4dfd3] hover:border-[#b45309] rounded-2xl p-4 shadow-xs transition-colors flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span>Cashback Wallet</span>
+              <ShoppingBag className="w-3.5 h-3.5 text-[#b45309]" />
+            </div>
+            <div className="text-xl font-bold text-[#a67628] mt-2 tabular-nums">
+              ₹{wallet.shoppingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-1">5% repurchase &amp; 1×/mo recharge</div>
+          </Link>
+
+          <Link
+            href="/autopool"
+            className="col-span-2 md:col-span-1 bg-white border border-[#e4dfd3] hover:border-slate-400 rounded-2xl p-4 shadow-xs transition-colors flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span>AutoPool Reserve</span>
+              <Layers className="w-3.5 h-3.5 text-slate-600" />
+            </div>
+            <div className="text-xl font-bold text-slate-900 mt-2 tabular-nums">
+              ₹{wallet.autoPoolReserve.toLocaleString('en-IN')}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-1">7-level 2×2 matrix reserve</div>
+          </Link>
+        </section>
+
+        {/* Interactive Income Analytics: Daily / Weekly / Monthly / All-Time + Graphs + Categorized Grid */}
+        <MemberIncomeAnalytics transactions={serializedIncomeTxs} />
+
+        {/* Binary Team Volume & Self Repurchase Panel */}
+        <section className="bg-white border border-[#e4dfd3] rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-[#0f3a29] tracking-tight">
+                Team Volume &amp; Repurchase Summary
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                लेफ्ट-राइट PV/BV स्थिति व स्वयं की रीपरचेस खरीदारी ({teamVolumes.totalMatchedPV.toLocaleString('en-IN')} PV matched)
+              </p>
+            </div>
+            <Link
+              href="/genealogy/binary"
+              className="text-xs font-semibold text-[#144732] hover:underline self-start sm:self-auto"
+            >
+              Open Binary Tree →
+            </Link>
+          </div>
+
+          {/* Left vs Right PV Balance Bar */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 tabular-nums">
+              <span>Left Leg: {teamVolumes.totalLeftPV.toLocaleString('en-IN')} PV ({teamCounts.leftTeamCount})</span>
+              <span>Right Leg: {teamVolumes.totalRightPV.toLocaleString('en-IN')} PV ({teamCounts.rightTeamCount})</span>
+            </div>
+            <div className="w-full h-2.5 rounded-full bg-[#ede9df] overflow-hidden flex">
+              <div className="bg-[#144732] h-full transition-all" style={{ width: `${leftPvPct}%` }} />
+              <div className="bg-[#c89a49] h-full transition-all" style={{ width: `${rightPvPct}%` }} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+            <div className="p-4 rounded-xl bg-[#faf9f5] border border-[#e8e3d5] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#0f3a29]">Left Team</span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 tabular-nums">
+                  {teamCounts.leftTeamCount} members
+                </span>
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-slate-900 tabular-nums">
+                  {teamVolumes.totalLeftPV.toLocaleString('en-IN')} <span className="text-xs font-semibold text-slate-500">PV</span>
+                </div>
+                <div className="text-[11px] text-slate-500 tabular-nums">
+                  Carry: {teamVolumes.leftCarryPV.toLocaleString('en-IN')} PV · BV: {teamVolumes.leftBV.toLocaleString('en-IN')}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#faf9f5] border border-[#e8e3d5] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#a67628]">Right Team</span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-800 tabular-nums">
+                  {teamCounts.rightTeamCount} members
+                </span>
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-slate-900 tabular-nums">
+                  {teamVolumes.totalRightPV.toLocaleString('en-IN')} <span className="text-xs font-semibold text-slate-500">PV</span>
+                </div>
+                <div className="text-[11px] text-slate-500 tabular-nums">
+                  Carry: {teamVolumes.rightCarryPV.toLocaleString('en-IN')} PV · BV: {teamVolumes.rightBV.toLocaleString('en-IN')}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#faf9f5] border border-[#e8e3d5] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Self Repurchase</span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200/70 text-slate-700 tabular-nums">
+                  {selfRepurchaseCount} orders
+                </span>
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-slate-900 tabular-nums">
+                  {selfRepurchaseBV.toLocaleString('en-IN')} <span className="text-xs font-semibold text-slate-500">BV</span>
+                </div>
+                <div className="text-[11px] text-slate-500 tabular-nums">
+                  Amount: ₹{selfRepurchaseAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })} · 10% Self BV
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#faf9f5] border border-[#e8e3d5] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Matched &amp; Team BV</span>
+                <Award className="w-3.5 h-3.5 text-[#a67628]" />
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-[#0f3a29] tabular-nums">
+                  {teamVolumes.totalMatchedPV.toLocaleString('en-IN')} <span className="text-xs font-semibold text-slate-500">PV</span>
+                </div>
+                <div className="text-[11px] text-slate-500 tabular-nums">
+                  Team BV: {teamVolumes.totalTeamBV.toLocaleString('en-IN')} · Match Paid: ₹{getSum(['BINARY_MATCHING']).toFixed(2)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Quick Navigation Strip */}
+        <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {[
+            { href: '/rewards', title: 'Rank & Rewards', desc: '15 ranks & 4 funds', icon: Award },
+            { href: '/genealogy/binary', title: 'Binary Tree', desc: 'Left & right network', icon: GitFork },
+            { href: '/autopool', title: 'AutoPool Status', desc: '2×2 matrix positions', icon: Layers },
+            { href: '/payout', title: 'Payout & Ledger', desc: 'Withdrawals & summary', icon: Wallet },
+            { href: '/recharge', title: 'Mobile & DTH', desc: 'Live recharge portal', icon: Smartphone, live: true },
+          ].map((nav) => {
+            const Icon = nav.icon;
+            return (
+              <Link
+                key={nav.href}
+                href={nav.href}
+                className="p-4 rounded-2xl bg-white border border-[#e4dfd3] hover:border-[#144732]/60 shadow-xs transition-all group flex flex-col justify-between gap-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl bg-[#f3f0e8] group-hover:bg-[#0f3a29] text-[#0f3a29] group-hover:text-[#fef08a] flex items-center justify-center transition-colors">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  {nav.live && (
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
+                      Live
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <div className="font-bold text-xs text-slate-900">{nav.title}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">{nav.desc}</div>
+                </div>
+              </Link>
+            );
+          })}
+        </section>
 
         {/* Recent Orders Section */}
-        <div className="bg-white border border-[#e8e3d5] rounded-3xl p-6 sm:p-8 shadow-sm">
-          <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
-            <h2 className="text-lg font-black text-[#144732]">
-              हाल के ऑर्डर्स (Recent Purchases)
+        <section className="bg-white border border-[#e4dfd3] rounded-2xl p-5 sm:p-6 shadow-xs">
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+            <h2 className="text-sm sm:text-base font-bold text-[#0f3a29]">
+              Recent Purchases (हाल के ऑर्डर्स)
             </h2>
-            <Link href="/store" className="text-xs font-bold text-[#144732] hover:underline">
-              नया ऑर्डर करें →
+            <Link href="/store" className="text-xs font-semibold text-[#144732] hover:underline">
+              New Order →
             </Link>
           </div>
 
@@ -899,16 +741,21 @@ export default async function DashboardPage({
               {user.orders.map((ord) => (
                 <div key={ord.id} className="py-3 flex items-center justify-between gap-3 text-xs">
                   <div className="min-w-0 flex-1">
-                    <Link href={`/orders/${ord.orderNumber}`} className="font-bold text-[#144732] hover:underline truncate block">
+                    <Link href={`/orders/${ord.orderNumber}`} className="font-mono font-bold text-[#0f3a29] hover:underline truncate block">
                       {ord.orderNumber}
                     </Link>
-                    <div className="text-[11px] text-slate-400 truncate">
-                      {new Date(ord.createdAt).toLocaleDateString('hi-IN')} • {ord.paymentMethod}
+                    <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {new Date(ord.createdAt).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })}{' '}
+                      · {ord.paymentMethod}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="font-black text-slate-900">₹{ord.totalDp}</div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    <div className="font-bold text-slate-900 tabular-nums">₹{ord.totalDp.toLocaleString('en-IN')}</div>
+                    <span className="inline-block mt-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                       {ord.orderStatus}
                     </span>
                   </div>
@@ -916,7 +763,7 @@ export default async function DashboardPage({
               ))}
             </div>
           )}
-        </div>
+        </section>
       </main>
     </div>
   );

@@ -8,6 +8,7 @@ import AppBottomNav from '../AppBottomNav';
 import RechargeActionForm from '@/app/recharge/RechargeActionForm';
 import { getSystemSettings } from '@/lib/settings';
 import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
+import { evaluateRechargeCashbackEligibility } from '@/lib/rechargePolicy';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +44,10 @@ export default async function AppRechargePage(props: AppRechargePageProps) {
   }
 
   const rechargeConfig = normalizeRechargeConfig((settings as any)?.rechargeCommissionConfig);
+  const cashbackEligibility = await evaluateRechargeCashbackEligibility({
+    walletId: user.wallet?.id,
+    policy: rechargeConfig.cashbackPolicy,
+  });
 
   return (
     <div className="min-h-screen bg-[#f4f6f9] text-slate-800 pb-24 font-sans">
@@ -85,6 +90,7 @@ export default async function AppRechargePage(props: AppRechargePageProps) {
             shopWalletBalance={user.wallet?.shopWalletBalance || 0}
             mainBalance={user.wallet?.mainBalance || 0}
             shoppingBalance={user.wallet?.shoppingBalance || 0}
+            cashbackEligibility={cashbackEligibility}
           />
         </div>
 

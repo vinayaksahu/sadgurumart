@@ -5,6 +5,7 @@ import { executeKwikApiRecharge, getKwikApiOpid } from '@/lib/kwikapi';
 import { getSystemSettings } from '@/lib/settings';
 import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
 import { distributeRechargeCashback } from '@/lib/mlm/rechargeCashbackEngine';
+import { evaluateRechargeCashbackEligibility } from '@/lib/rechargePolicy';
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,7 +23,10 @@ export async function POST(req: NextRequest) {
       stateCode,
       circleName,
       detectedOpid,
+      walletSource,
     } = body ?? {};
+
+    const wantsCashback = walletSource !== 'SHOP_WALLET';
 
     if (serviceType !== 'MOBILE_RECHARGE' && serviceType !== 'DTH_RECHARGE') {
       return NextResponse.json({ error: 'Invalid service type.' }, { status: 400 });
@@ -55,8 +59,7 @@ export async function POST(req: NextRequest) {
     // KwikAPI requires order_id to be 1 to 20 numeric digits only (no letters/prefix)
     const orderId = `${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // 1. Verify Shopping Wallet balance and deduct 100% atomically
-    // NOTE: Cashback Wallet (shoppingBalance) is NEVER used for recharge — only 5% on repurchase orders.
+    // 1. Verify wallet balance & enforce monthly Cashback Wallet usage policy
     const wallet = await prisma.wallet.findUnique({
       where: { userId: auth.userId },
     });
@@ -65,12 +68,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'वॉलेट नहीं मिला।' }, { status: 400 });
     }
 
-    const deductFromShopWallet = amount;
+    const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+    const eligibility = await evaluateRechargeCashbackEligibility({
+      walletId: wallet.id,
+      policy: rechargeConfig.cashbackPolicy,
+    });
+
+    let deductFromCashback = 0;
+    let deductFromShopWallet = amount;
+
+    if (wantsCashback && eligibility.canUse && (wallet.shoppingBalance || 0) > 0) {
+      const maxUsableFromCashback = round2((amount * eligibility.maxPercent) / 100);
+      deductFromCashback = round2(Math.min(wallet.shoppingBalance || 0, maxUsableFromCashback));
+      deductFromShopWallet = round2(amount - deductFromCashback);
+    }
 
     if ((wallet.shopWalletBalance || 0) < deductFromShopWallet) {
+      const extraHint =
+        wantsCashback && !eligibility.canUse
+          ? ` (${eligibility.reasonHindi})`
+          : eligibility.canUse
+            ? ` (*Cashback Wallet से अधिकतम ${eligibility.maxPercent}% उपयोग हो सकता है)`
+            : '';
+
       return NextResponse.json(
         {
-          error: `अपर्याप्त शॉपिंग वॉलेट बैलेंस (उपलब्ध: ₹${(wallet.shopWalletBalance || 0).toFixed(2)})। रिचार्ज के लिए केवल Shopping Wallet का उपयोग होता है (*Cashback Wallet केवल रीपरचेस में 5% उपयोग होता है)। कृपया Main या P2P वॉलेट से Shopping Wallet में फंड ट्रांसफर करें।`,
+          error: `शॉपिंग वॉलेट में कम से कम ₹${deductFromShopWallet.toFixed(2)} बैलेंस होना आवश्यक है (उपलब्ध: ₹${(wallet.shopWalletBalance || 0).toFixed(2)})${extraHint} कृपया Main या P2P वॉलेट से Shopping Wallet में फंड ट्रांसफर करें।`,
         },
         { status: 400 }
       );
@@ -80,21 +103,38 @@ export async function POST(req: NextRequest) {
       const updated = await tx.wallet.update({
         where: { id: wallet.id },
         data: {
-          shopWalletBalance: { decrement: deductFromShopWallet },
+          ...(deductFromCashback > 0 ? { shoppingBalance: { decrement: deductFromCashback } } : {}),
+          ...(deductFromShopWallet > 0 ? { shopWalletBalance: { decrement: deductFromShopWallet } } : {}),
         },
       });
 
-      await tx.walletTransaction.create({
-        data: {
-          walletId: wallet.id,
-          type: 'WALLET_PURCHASE',
-          walletScope: 'SHOP_WALLET',
-          amount: -deductFromShopWallet,
-          closingBalance: updated.shopWalletBalance,
-          referenceId: orderId,
-          remarks: `${operatorName} Recharge (${cleanNumber}) [Shopping Wallet]`,
-        },
-      });
+      if (deductFromCashback > 0) {
+        await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.id,
+            type: 'WALLET_PURCHASE',
+            walletScope: 'SHOPPING',
+            amount: -deductFromCashback,
+            closingBalance: updated.shoppingBalance,
+            referenceId: orderId,
+            remarks: `${operatorName} Recharge (${cleanNumber}) [Cashback Wallet]`,
+          },
+        });
+      }
+
+      if (deductFromShopWallet > 0) {
+        await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.id,
+            type: 'WALLET_PURCHASE',
+            walletScope: 'SHOP_WALLET',
+            amount: -deductFromShopWallet,
+            closingBalance: updated.shopWalletBalance,
+            referenceId: orderId,
+            remarks: `${operatorName} Recharge (${cleanNumber}) [Shopping Wallet]`,
+          },
+        });
+      }
     });
 
     // 2. Call KwikAPI
@@ -106,27 +146,44 @@ export async function POST(req: NextRequest) {
       stateCode: stateCode ? String(stateCode).trim() : undefined,
     });
 
-    // 3. Handle FAILED -> Refund exact deducted Shopping Wallet amount
+    // 3. Handle FAILED -> Refund exact deducted wallet(s)
     if (kwikResult.status === 'FAILED') {
       await prisma.$transaction(async (tx) => {
         const refunded = await tx.wallet.update({
           where: { id: wallet.id },
           data: {
-            shopWalletBalance: { increment: deductFromShopWallet },
+            ...(deductFromCashback > 0 ? { shoppingBalance: { increment: deductFromCashback } } : {}),
+            ...(deductFromShopWallet > 0 ? { shopWalletBalance: { increment: deductFromShopWallet } } : {}),
           },
         });
 
-        await tx.walletTransaction.create({
-          data: {
-            walletId: wallet.id,
-            type: 'SYSTEM_CREDIT',
-            walletScope: 'SHOP_WALLET',
-            amount: deductFromShopWallet,
-            closingBalance: refunded.shopWalletBalance,
-            referenceId: orderId,
-            remarks: `Refund for failed ${operatorName} recharge (${cleanNumber}) [Shopping Wallet]`,
-          },
-        });
+        if (deductFromCashback > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: wallet.id,
+              type: 'SYSTEM_CREDIT',
+              walletScope: 'SHOPPING',
+              amount: deductFromCashback,
+              closingBalance: refunded.shoppingBalance,
+              referenceId: orderId,
+              remarks: `Refund for failed ${operatorName} recharge (${cleanNumber}) [Cashback Wallet]`,
+            },
+          });
+        }
+
+        if (deductFromShopWallet > 0) {
+          await tx.walletTransaction.create({
+            data: {
+              walletId: wallet.id,
+              type: 'SYSTEM_CREDIT',
+              walletScope: 'SHOP_WALLET',
+              amount: deductFromShopWallet,
+              closingBalance: refunded.shopWalletBalance,
+              referenceId: orderId,
+              remarks: `Refund for failed ${operatorName} recharge (${cleanNumber}) [Shopping Wallet]`,
+            },
+          });
+        }
 
         await tx.utilityRecharge.create({
           data: {
@@ -188,6 +245,8 @@ export async function POST(req: NextRequest) {
       orderId,
       operatorTxId: rechargeRecord.operatorTxId,
       cashback: rechargeRecord.cashbackEarned,
+      cashbackUsed: deductFromCashback,
+      shopWalletUsed: deductFromShopWallet,
       testMode: kwikResult.testMode,
       message: kwikResult.message,
     });

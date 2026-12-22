@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { Smartphone, Tv, ArrowLeft, Sparkles, ShieldCheck, Zap, Clock, Lock } from 'lucide-react';
 import { getSystemSettings } from '@/lib/settings';
 import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
+import { evaluateRechargeCashbackEligibility } from '@/lib/rechargePolicy';
 import RechargeActionForm from './RechargeActionForm';
 
 interface RechargePageProps {
@@ -39,6 +40,10 @@ export default async function RechargePage(props: RechargePageProps) {
   if (!user) redirect('/login');
 
   const rechargeConfig = normalizeRechargeConfig((settings as any)?.rechargeCommissionConfig);
+  const cashbackEligibility = await evaluateRechargeCashbackEligibility({
+    walletId: user.wallet?.id,
+    policy: rechargeConfig.cashbackPolicy,
+  });
 
   return (
     <div className="min-h-screen bg-[#f8f6f0] text-[#1f2937] font-sans flex flex-col">
@@ -71,8 +76,10 @@ export default async function RechargePage(props: RechargePageProps) {
               </div>
             </div>
             <div className="px-3.5 py-2 rounded-2xl bg-[#faf8f4] border border-[#e8e3d5]">
-              <span className="text-[10px] font-bold text-slate-400 block">Cashback Wallet (Only Repurchase 5%)</span>
-              <div className="text-base sm:text-lg font-black text-[#92580a]">
+              <span className="text-[10px] font-bold text-slate-400 block">
+                Cashback Wallet ({cashbackEligibility.enabled ? `${cashbackEligibility.maxPercent}% / ${cashbackEligibility.monthlyLimit === 0 ? '∞' : `${cashbackEligibility.monthlyLimit}× mo`}` : 'Repurchase Only'})
+              </span>
+              <div className="text-base sm:text-lg font-black text-[#92580a] tabular-nums">
                 ₹{(user.wallet?.shoppingBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
@@ -87,6 +94,7 @@ export default async function RechargePage(props: RechargePageProps) {
               shopWalletBalance={user.wallet?.shopWalletBalance || 0}
               mainBalance={user.wallet?.mainBalance || 0}
               shoppingBalance={user.wallet?.shoppingBalance || 0}
+              cashbackEligibility={cashbackEligibility}
             />
           </div>
 

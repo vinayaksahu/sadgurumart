@@ -128,8 +128,8 @@ export default function SgmAppHome({
 
   return (
     <div className="min-h-screen bg-[#f4f6f9] text-slate-800 pb-24 font-sans">
-      {/* Top Dark Header (SajPe-inspired clean mobile header) */}
-      <header className="bg-gradient-to-b from-[#0b2b1e] via-[#144732] to-[#1a5b40] text-white px-4 pt-4 pb-6 rounded-b-3xl shadow-lg">
+      {/* Top Executive Dark Header */}
+      <header className="bg-[#0f3a29] text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-md border-b border-[#c89a49]/30">
         {/* Top Row: Avatar, Name, Help, Logout */}
         <div className="flex items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -212,29 +212,29 @@ export default function SgmAppHome({
 
         {/* Shopping Wallet & Cashback Wallet Cards */}
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="bg-white/10 backdrop-blur-md border border-sky-300/40 rounded-2xl p-3">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-200">
-              <Wallet className="w-3.5 h-3.5 text-[#fef08a]" />
+          <div className="bg-white/10 border border-white/15 rounded-2xl p-3.5">
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-200">
+              <Wallet className="w-3.5 h-3.5 text-[#c89a49]" />
               <span>Shopping Wallet</span>
             </div>
-            <div className="text-base sm:text-lg font-black text-white mt-0.5">
+            <div className="text-base sm:text-lg font-bold text-white mt-1 tabular-nums">
               ₹{(wallet.shopWalletBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <div className="text-[9px] text-sky-100/90 font-medium mt-0.5">
+            <div className="text-[10px] text-slate-300 font-medium mt-0.5">
               For Shopping &amp; Recharge
             </div>
           </div>
 
-          <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#fef08a]">
-              <Sparkles className="w-3.5 h-3.5" />
+          <div className="bg-white/10 border border-[#c89a49]/35 rounded-2xl p-3.5">
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#fef08a]">
+              <Sparkles className="w-3.5 h-3.5 text-[#c89a49]" />
               <span>Cashback Wallet</span>
             </div>
-            <div className="text-base sm:text-lg font-black text-white mt-0.5">
+            <div className="text-base sm:text-lg font-bold text-white mt-1 tabular-nums">
               ₹{(wallet.shoppingBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <div className="text-[9px] text-slate-300 font-medium mt-0.5">
-              5% usable per repurchase
+            <div className="text-[10px] text-slate-300 font-medium mt-0.5">
+              5% repurchase · 1×/mo recharge
             </div>
           </div>
         </div>
@@ -245,7 +245,7 @@ export default function SgmAppHome({
         {(activeTab === 'ALL' || activeTab === 'UTILITY') && (
           <>
             {/* Recharge Card */}
-            <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-100">
+            <section className="bg-white rounded-2xl p-4 shadow-xs border border-[#e4dfd3]">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-black text-slate-900">
                   Recharge (रिचार्ज)
@@ -295,7 +295,7 @@ export default function SgmAppHome({
             </section>
 
             {/* Bill Payments Card */}
-            <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-100">
+            <section className="bg-white rounded-2xl p-4 shadow-xs border border-[#e4dfd3]">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-black text-slate-900">
                   Bill Payments (बिल भुगतान)

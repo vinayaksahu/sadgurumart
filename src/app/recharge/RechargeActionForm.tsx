@@ -36,12 +36,24 @@ interface ROfferItem {
   validity?: string;
 }
 
+interface CashbackEligibilityInfo {
+  canUse: boolean;
+  enabled: boolean;
+  maxPercent: number;
+  monthlyLimit: number;
+  usedCount: number;
+  remainingCount: number | null;
+  periodLabel: string;
+  reasonHindi: string;
+}
+
 interface RechargeActionFormProps {
   initialServiceType?: 'MOBILE_RECHARGE' | 'DTH_RECHARGE';
   rechargeConfig?: RechargeCommissionConfig;
   shopWalletBalance?: number;
   mainBalance?: number;
   shoppingBalance?: number;
+  cashbackEligibility?: CashbackEligibilityInfo;
 }
 
 export default function RechargeActionForm({
@@ -50,13 +62,19 @@ export default function RechargeActionForm({
   shopWalletBalance = 0,
   mainBalance = 0,
   shoppingBalance = 0,
+  cashbackEligibility,
 }: RechargeActionFormProps) {
+  const canUseCashback = Boolean(cashbackEligibility?.canUse && shoppingBalance > 0);
+  const maxCashbackPct = cashbackEligibility?.maxPercent ?? rechargeConfig.cashbackPolicy.maxPercent ?? 5;
   const [serviceType, setServiceType] = useState<'MOBILE_RECHARGE' | 'DTH_RECHARGE'>(initialServiceType);
   const [operatorName, setOperatorName] = useState(
     initialServiceType === 'DTH_RECHARGE' ? 'Tata Play' : 'Jio'
   );
   const [targetNumber, setTargetNumber] = useState('');
   const [rechargeAmount, setRechargeAmount] = useState('299');
+  const [walletSource, setWalletSource] = useState<'BOTH' | 'SHOP_WALLET'>(
+    canUseCashback ? 'BOTH' : 'SHOP_WALLET'
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -236,7 +254,7 @@ export default function RechargeActionForm({
           operatorName,
           targetNumber,
           rechargeAmount: numAmount,
-          walletSource: 'SHOP_WALLET',
+          walletSource: canUseCashback ? walletSource : 'SHOP_WALLET',
           stateCode: detectedCircleCode || undefined,
           circleName: detectedCircleName || undefined,
           detectedOpid: detectedOpid || undefined,
@@ -551,27 +569,96 @@ export default function RechargeActionForm({
         </div>
       )}
 
-      {/* Payment Wallet Info (Shopping Wallet Only — Cashback Wallet is Repurchase Only) */}
-      <div className="space-y-2">
-        <label className="block text-xs font-bold text-slate-700">
-          भुगतान वॉलेट (Payment Wallet)
-        </label>
-        <div className="p-3.5 rounded-xl border bg-[#eaf5ed] border-[#144732] flex items-center justify-between gap-3">
-          <div>
-            <div className="text-xs font-black text-[#144732]">
-              Shopping Wallet (100% रिचार्ज भुगतान)
-            </div>
-            <div className="text-[11px] text-slate-600 mt-0.5">
-              उपलब्ध बैलेंस — रिचार्ज राशि सीधे Shopping Wallet से कटेगी
-            </div>
-          </div>
-          <div className="text-base font-black text-slate-900 shrink-0">
-            ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
+      {/* Payment Wallet Selector (Cashback Wallet allowed per Admin Monthly Policy) */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-xs font-bold text-slate-700">
+            भुगतान वॉलेट (Payment Wallet)
+          </label>
+          {cashbackEligibility?.enabled && (
+            <span
+              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                cashbackEligibility.canUse
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-slate-100 text-slate-600 border-slate-200'
+              }`}
+            >
+              {cashbackEligibility.monthlyLimit === 0
+                ? 'Cashback: Unlimited'
+                : `Cashback: ${cashbackEligibility.usedCount}/${cashbackEligibility.monthlyLimit} used`}
+            </span>
+          )}
         </div>
 
-        <div className="text-[11px] font-bold text-amber-800 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2">
-          *Cashback Wallet balance (5%) केवल रिपरचेस (स्टोर ऑर्डर) में ही उपयोग होता है, रिचार्ज में उपयोग नहीं होगा।
+        {canUseCashback ? (
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setWalletSource('BOTH')}
+              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                walletSource === 'BOTH'
+                  ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
+                  : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
+              }`}
+            >
+              <div className="text-[11px] font-black text-[#144732]">
+                Shopping + Cashback ({maxCashbackPct}%)
+              </div>
+              <div className="text-[11px] font-bold text-slate-700 mt-1 tabular-nums">
+                Shop: ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setWalletSource('SHOP_WALLET')}
+              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                walletSource === 'SHOP_WALLET'
+                  ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
+                  : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
+              }`}
+            >
+              <div className="text-[11px] font-black text-slate-700">
+                केवल Shopping Wallet (100%)
+              </div>
+              <div className="text-[11px] font-bold text-slate-900 mt-1 tabular-nums">
+                ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            </button>
+          </div>
+        ) : (
+          <div className="p-3.5 rounded-xl border bg-[#eaf5ed] border-[#144732] flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-black text-[#144732]">
+                Shopping Wallet (100% रिचार्ज भुगतान)
+              </div>
+              <div className="text-[11px] text-slate-600 mt-0.5">
+                रिचार्ज राशि सीधे Shopping Wallet से कटेगी
+              </div>
+            </div>
+            <div className="text-base font-black text-slate-900 shrink-0 tabular-nums">
+              ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+          </div>
+        )}
+
+        <div
+          className={`text-[11px] font-semibold rounded-xl px-3 py-2 border flex flex-col sm:flex-row sm:items-center justify-between gap-1 ${
+            canUseCashback && walletSource === 'BOTH'
+              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+              : 'bg-amber-50/70 border-amber-200 text-amber-900'
+          }`}
+        >
+          <span>
+            {cashbackEligibility?.reasonHindi ||
+              `*महीने में केवल 1 बार ${maxCashbackPct}% Cashback Wallet उपयोग होता है।`}
+          </span>
+          {canUseCashback && walletSource === 'BOTH' && numAmount > 0 && (
+            <span className="font-bold text-slate-800 shrink-0 tabular-nums">
+              CB: ₹{Math.min(shoppingBalance, Math.round(numAmount * maxCashbackPct) / 100).toFixed(2)} + Shop: ₹
+              {(numAmount - Math.min(shoppingBalance, Math.round(numAmount * maxCashbackPct) / 100)).toFixed(2)}
+            </span>
+          )}
         </div>
       </div>
 

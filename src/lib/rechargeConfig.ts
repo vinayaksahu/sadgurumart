@@ -11,9 +11,16 @@ export interface RechargeOperatorRule {
   companyPercent: number;  // % of commission -> SGM Mart Company Commission (default 10)
 }
 
+export interface CashbackRechargePolicy {
+  enabled: boolean;          // Allow Cashback Wallet usage on recharge
+  maxPercent: number;        // Max % of recharge amount usable from Cashback Wallet (default 5)
+  monthlyUsageLimit: number; // Max times Cashback Wallet can be used per IST calendar month (default 1; 0 = unlimited)
+}
+
 export interface RechargeCommissionConfig {
   operators: RechargeOperatorRule[];
   activeOpids: Record<string, string>;
+  cashbackPolicy: CashbackRechargePolicy;
 }
 
 export const OPERATOR_SWITCH_OPTIONS: Record<string, Array<{ billerId: string; label: string }>> = {
@@ -109,9 +116,16 @@ export const DEFAULT_ACTIVE_OPIDS: Record<string, string> = {
   D2H: '28',
 };
 
+export const DEFAULT_CASHBACK_RECHARGE_POLICY: CashbackRechargePolicy = {
+  enabled: true,
+  maxPercent: 5,
+  monthlyUsageLimit: 1,
+};
+
 export const DEFAULT_RECHARGE_COMMISSION_CONFIG: RechargeCommissionConfig = {
   operators: DEFAULT_RECHARGE_OPERATORS,
   activeOpids: DEFAULT_ACTIVE_OPIDS,
+  cashbackPolicy: DEFAULT_CASHBACK_RECHARGE_POLICY,
 };
 
 function roundNum(val: number, fallback: number): number {
@@ -147,7 +161,17 @@ export function normalizeRechargeConfig(raw: unknown): RechargeCommissionConfig 
     activeOpids[group] = allowed ? candidate : defaultId;
   }
 
-  return { operators, activeOpids };
+  const rawPolicy = (parsed.cashbackPolicy && typeof parsed.cashbackPolicy === 'object'
+    ? parsed.cashbackPolicy
+    : {}) as Partial<CashbackRechargePolicy>;
+
+  const cashbackPolicy: CashbackRechargePolicy = {
+    enabled: typeof rawPolicy.enabled === 'boolean' ? rawPolicy.enabled : DEFAULT_CASHBACK_RECHARGE_POLICY.enabled,
+    maxPercent: Math.min(100, roundNum(rawPolicy.maxPercent ?? DEFAULT_CASHBACK_RECHARGE_POLICY.maxPercent, DEFAULT_CASHBACK_RECHARGE_POLICY.maxPercent)),
+    monthlyUsageLimit: Math.max(0, Math.round(roundNum(rawPolicy.monthlyUsageLimit ?? DEFAULT_CASHBACK_RECHARGE_POLICY.monthlyUsageLimit, DEFAULT_CASHBACK_RECHARGE_POLICY.monthlyUsageLimit))),
+  };
+
+  return { operators, activeOpids, cashbackPolicy };
 }
 
 export function resolveOperatorRule(
