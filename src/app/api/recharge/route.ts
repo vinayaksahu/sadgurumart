@@ -201,7 +201,15 @@ export async function POST(req: NextRequest) {
       });
 
       return NextResponse.json(
-        { error: kwikResult.message || 'रिचार्ज विफल रहा, राशि आपके वॉलेट में वापस कर दी गई है।' },
+        {
+          error: kwikResult.message || 'रिचार्ज विफल रहा, राशि आपके वॉलेट में वापस कर दी गई है।',
+          status: 'FAILED',
+          refunded: true,
+          orderId,
+          operatorTxId: kwikResult.operatorTxId || orderId,
+          cashbackUsed: deductFromCashback,
+          shopWalletUsed: deductFromShopWallet,
+        },
         { status: 400 }
       );
     }

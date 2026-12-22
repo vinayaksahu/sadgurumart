@@ -13,6 +13,12 @@ import {
   Loader2,
   MapPin,
   X,
+  Clock,
+  ShieldAlert,
+  RotateCcw,
+  Copy,
+  Check,
+  XCircle,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
@@ -54,6 +60,22 @@ interface RechargeActionFormProps {
   mainBalance?: number;
   shoppingBalance?: number;
   cashbackEligibility?: CashbackEligibilityInfo;
+}
+
+interface RechargeModalState {
+  phase: 'PROCESSING' | 'SUCCESS' | 'PENDING' | 'FAILED';
+  serviceType: 'MOBILE_RECHARGE' | 'DTH_RECHARGE';
+  operatorName: string;
+  targetNumber: string;
+  amount: number;
+  orderId?: string;
+  operatorTxId?: string;
+  cashbackEarned?: number;
+  cashbackUsed?: number;
+  shopWalletUsed?: number;
+  refunded?: boolean;
+  message?: string;
+  timestamp?: string;
 }
 
 export default function RechargeActionForm({
@@ -98,7 +120,29 @@ export default function RechargeActionForm({
   const [rOffersOpen, setROffersOpen] = useState(false);
   const [rOffers, setROffers] = useState<ROfferItem[]>([]);
 
+  // Processing & Result Receipt Modal state
+  const [rechargeModal, setRechargeModal] = useState<RechargeModalState | null>(null);
+  const [processingStep, setProcessingStep] = useState<1 | 2 | 3>(1);
+  const [copiedOrderId, setCopiedOrderId] = useState(false);
+
   const router = useRouter();
+
+  // Warn user if they attempt to close/refresh the browser while recharge is in progress
+  useEffect(() => {
+    if (rechargeModal?.phase !== 'PROCESSING') return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    const t1 = window.setTimeout(() => setProcessingStep(2), 900);
+    const t2 = window.setTimeout(() => setProcessingStep(3), 2400);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [rechargeModal?.phase]);
 
   const mobileOperators = ['Jio', 'Airtel', 'Vi (Vodafone Idea)', 'BSNL'];
   const dthOperators = ['Tata Play', 'Dish TV', 'Airtel Digital TV', 'Sun Direct', 'D2H'];
@@ -239,21 +283,60 @@ export default function RechargeActionForm({
     }
   };
 
+  const resetForAnotherRecharge = () => {
+    setRechargeModal(null);
+    setError('');
+    setSuccess('');
+    setTargetNumber('');
+    setDetectedCircleCode(null);
+    setDetectedCircleName(null);
+    setDetectedOpid(null);
+    setDetectedProvider(null);
+    lastDetectedNumberRef.current = '';
+    setPlansOpen(false);
+    setROffersOpen(false);
+    setCopiedOrderId(false);
+  };
+
+  const handleCopyOrderId = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedOrderId(true);
+      window.setTimeout(() => setCopiedOrderId(false), 1800);
+    } catch {
+      // Ignore clipboard failures on restricted webviews
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const submittedService = serviceType;
+    const submittedOperator = operatorName;
+    const submittedNumber = targetNumber.trim();
+    const submittedAmount = numAmount;
+
     setLoading(true);
     setError('');
     setSuccess('');
+    setProcessingStep(1);
+    setCopiedOrderId(false);
+    setRechargeModal({
+      phase: 'PROCESSING',
+      serviceType: submittedService,
+      operatorName: submittedOperator,
+      targetNumber: submittedNumber,
+      amount: submittedAmount,
+    });
 
     try {
       const res = await fetch('/api/recharge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          serviceType,
-          operatorName,
-          targetNumber,
-          rechargeAmount: numAmount,
+          serviceType: submittedService,
+          operatorName: submittedOperator,
+          targetNumber: submittedNumber,
+          rechargeAmount: submittedAmount,
           walletSource: canUseCashback ? walletSource : 'SHOP_WALLET',
           stateCode: detectedCircleCode || undefined,
           circleName: detectedCircleName || undefined,
@@ -262,13 +345,73 @@ export default function RechargeActionForm({
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'रिचार्ज विफल रहा');
+      const nowLabel = new Date().toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+
+      if (!res.ok) {
+        const errMsg = data.error || 'रिचार्ज विफल रहा।';
+        setError(errMsg);
+        setRechargeModal({
+          phase: 'FAILED',
+          serviceType: submittedService,
+          operatorName: submittedOperator,
+          targetNumber: submittedNumber,
+          amount: submittedAmount,
+          orderId: data.orderId,
+          operatorTxId: data.operatorTxId,
+          cashbackUsed: data.cashbackUsed,
+          shopWalletUsed: data.shopWalletUsed,
+          refunded: Boolean(data.refunded),
+          message: errMsg,
+          timestamp: nowLabel,
+        });
+        router.refresh();
+        return;
+      }
 
       if (data.status === 'PENDING') {
-        setSuccess('रिचार्ज प्रोसेसिंग (PENDING) में है। कन्फर्म होते ही सेल्फ व 20-लेवल टीम कैशबैक मेन वॉलेट में क्रेडिट हो जाएगा।');
+        setSuccess(
+          'रिचार्ज प्रोसेसिंग (PENDING) में है। कन्फर्म होते ही सेल्फ व 20-लेवल टीम कैशबैक मेन वॉलेट में क्रेडिट हो जाएगा।'
+        );
+        setRechargeModal({
+          phase: 'PENDING',
+          serviceType: submittedService,
+          operatorName: submittedOperator,
+          targetNumber: submittedNumber,
+          amount: submittedAmount,
+          orderId: data.orderId,
+          operatorTxId: data.operatorTxId,
+          cashbackEarned: 0,
+          cashbackUsed: data.cashbackUsed ?? 0,
+          shopWalletUsed: data.shopWalletUsed ?? submittedAmount,
+          message: data.message,
+          timestamp: nowLabel,
+        });
       } else {
-        setSuccess(`रिचार्ज सफल! ₹${data.cashback} सेल्फ कैशबैक आपके मेन इनकम वॉलेट में क्रेडिट कर दिया गया है।`);
+        setSuccess(
+          `रिचार्ज सफल! ₹${data.cashback} सेल्फ कैशबैक आपके मेन इनकम वॉलेट में क्रेडिट कर दिया गया है।`
+        );
+        setRechargeModal({
+          phase: 'SUCCESS',
+          serviceType: submittedService,
+          operatorName: submittedOperator,
+          targetNumber: submittedNumber,
+          amount: submittedAmount,
+          orderId: data.orderId,
+          operatorTxId: data.operatorTxId,
+          cashbackEarned: data.cashback ?? 0,
+          cashbackUsed: data.cashbackUsed ?? 0,
+          shopWalletUsed: data.shopWalletUsed ?? submittedAmount,
+          message: data.message,
+          timestamp: nowLabel,
+        });
       }
+
       setTargetNumber('');
       setDetectedCircleCode(null);
       setDetectedCircleName(null);
@@ -279,7 +422,20 @@ export default function RechargeActionForm({
       setROffersOpen(false);
       router.refresh();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error executing recharge');
+      const errMsg =
+        err instanceof Error
+          ? err.message
+          : 'नेटवर्क त्रुटि हुई। कृपया रिचार्ज हिस्ट्री में स्टेटस की जाँच करें।';
+      setError(errMsg);
+      setRechargeModal({
+        phase: 'FAILED',
+        serviceType: submittedService,
+        operatorName: submittedOperator,
+        targetNumber: submittedNumber,
+        amount: submittedAmount,
+        refunded: false,
+        message: errMsg,
+      });
     } finally {
       setLoading(false);
     }
@@ -687,6 +843,278 @@ export default function RechargeActionForm({
         <span>{loading ? 'रिचार्ज प्रोसेस हो रहा है...' : 'रिचार्ज करें (Proceed to Recharge)'}</span>
         {!loading && <ArrowRight className="w-4 h-4" />}
       </button>
+
+      {/* Processing / Success / Pending / Failed Dedicated Modal Window */}
+      {rechargeModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-live="polite"
+        >
+          <div className="w-full max-w-md bg-white rounded-3xl border border-[#e4dfd3] shadow-2xl overflow-hidden">
+            {/* PROCESSING STATE (Cannot be closed) */}
+            {rechargeModal.phase === 'PROCESSING' && (
+              <div className="p-6 sm:p-7 text-center space-y-5">
+                <div className="mx-auto w-20 h-20 rounded-full bg-[#f3f0e8] border-2 border-[#c89a49]/40 flex items-center justify-center relative">
+                  <Loader2 className="w-10 h-10 text-[#0f3a29] animate-spin" />
+                  <Zap className="w-4 h-4 text-[#a67628] absolute" />
+                </div>
+
+                <div>
+                  <h3 className="text-xl font-bold text-[#0f3a29]">
+                    Recharge In Process…
+                  </h3>
+                  <p className="text-xs font-semibold text-slate-600 mt-1">
+                    रिचार्ज प्रोसेस हो रहा है, कृपया प्रतीक्षा करें
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 justify-center px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+                  <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Please don&apos;t close, press back, or refresh this window</span>
+                </div>
+
+                <div className="bg-[#faf9f5] border border-[#e8e3d5] rounded-2xl p-4 text-left space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Operator</span>
+                    <span className="font-bold text-slate-900">{rechargeModal.operatorName}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">
+                      {rechargeModal.serviceType === 'MOBILE_RECHARGE' ? 'Mobile Number' : 'Subscriber ID'}
+                    </span>
+                    <span className="font-mono font-bold text-slate-900">{rechargeModal.targetNumber}</span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-[#e8e3d5] pt-2">
+                    <span className="text-slate-500">Amount</span>
+                    <span className="font-bold text-base text-[#0f3a29] tabular-nums">
+                      ₹{rechargeModal.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 3-Step Live Progress Indicator */}
+                <div className="space-y-2 text-left text-[11px] px-1">
+                  {[
+                    { step: 1, label: 'Verifying wallet & initiating order' },
+                    { step: 2, label: `Connecting to ${rechargeModal.operatorName} gateway` },
+                    { step: 3, label: 'Confirming live recharge status' },
+                  ].map((s) => {
+                    const done = processingStep > s.step;
+                    const active = processingStep === s.step;
+                    return (
+                      <div key={s.step} className="flex items-center gap-2.5">
+                        {done ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : active ? (
+                          <Loader2 className="w-4 h-4 text-[#0f3a29] animate-spin shrink-0" />
+                        ) : (
+                          <span className="w-4 h-4 rounded-full border-2 border-slate-300 shrink-0" />
+                        )}
+                        <span
+                          className={
+                            done
+                              ? 'font-semibold text-emerald-700'
+                              : active
+                                ? 'font-bold text-[#0f3a29]'
+                                : 'text-slate-400'
+                          }
+                        >
+                          {s.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* SUCCESS / PENDING / FAILED STATES */}
+            {rechargeModal.phase !== 'PROCESSING' && (
+              <>
+                <div
+                  className={`px-6 py-6 text-center relative ${
+                    rechargeModal.phase === 'SUCCESS'
+                      ? 'bg-[#0f3a29] text-white'
+                      : rechargeModal.phase === 'PENDING'
+                        ? 'bg-amber-50 border-b border-amber-200 text-amber-950'
+                        : 'bg-rose-50 border-b border-rose-200 text-rose-950'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setRechargeModal(null)}
+                    aria-label="Close"
+                    className={`absolute right-4 top-4 p-1.5 rounded-full cursor-pointer transition-colors ${
+                      rechargeModal.phase === 'SUCCESS'
+                        ? 'hover:bg-white/15 text-slate-200'
+                        : 'hover:bg-black/5 text-slate-600'
+                    }`}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+
+                  <div
+                    className={`mx-auto w-14 h-14 rounded-2xl flex items-center justify-center mb-3 ${
+                      rechargeModal.phase === 'SUCCESS'
+                        ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
+                        : rechargeModal.phase === 'PENDING'
+                          ? 'bg-amber-100 border border-amber-300 text-amber-700'
+                          : 'bg-rose-100 border border-rose-300 text-rose-700'
+                    }`}
+                  >
+                    {rechargeModal.phase === 'SUCCESS' ? (
+                      <CheckCircle2 className="w-8 h-8" />
+                    ) : rechargeModal.phase === 'PENDING' ? (
+                      <Clock className="w-8 h-8" />
+                    ) : (
+                      <XCircle className="w-8 h-8" />
+                    )}
+                  </div>
+
+                  <h3 className="text-xl font-bold tracking-tight">
+                    {rechargeModal.phase === 'SUCCESS'
+                      ? 'Recharge Successful!'
+                      : rechargeModal.phase === 'PENDING'
+                        ? 'Recharge Pending'
+                        : 'Recharge Failed'}
+                  </h3>
+                  <p
+                    className={`text-xs mt-1 ${
+                      rechargeModal.phase === 'SUCCESS' ? 'text-emerald-200' : 'text-slate-600'
+                    }`}
+                  >
+                    {rechargeModal.phase === 'SUCCESS'
+                      ? 'आपका रिचार्ज सफलतापूर्वक पूर्ण हो गया है'
+                      : rechargeModal.phase === 'PENDING'
+                        ? 'ऑपरेटर से अंतिम कन्फर्मेशन की प्रतीक्षा है'
+                        : rechargeModal.message || 'रिचार्ज पूरा नहीं हो सका'}
+                  </p>
+                  <div
+                    className={`text-3xl font-bold mt-3 tabular-nums ${
+                      rechargeModal.phase === 'SUCCESS' ? 'text-[#fef08a]' : 'text-slate-900'
+                    }`}
+                  >
+                    ₹{rechargeModal.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </div>
+
+                <div className="p-5 sm:p-6 space-y-4">
+                  {/* Cashback Highlight on SUCCESS */}
+                  {rechargeModal.phase === 'SUCCESS' && (rechargeModal.cashbackEarned || 0) > 0 && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs">
+                      <div>
+                        <div className="font-bold text-emerald-900">Self Cashback Credited</div>
+                        <div className="text-[11px] text-emerald-700">Main Income Wallet (+20-Lvl Team)</div>
+                      </div>
+                      <span className="text-lg font-bold text-emerald-700 tabular-nums">
+                        +₹{Number(rechargeModal.cashbackEarned).toFixed(2)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Reassurance Note on PENDING */}
+                  {rechargeModal.phase === 'PENDING' && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-medium leading-relaxed">
+                      कृपया दोबारा रिचार्ज न करें। कन्फर्म होते ही स्टेटस ऑटोमैटिक अपडेट हो जाएगा — सफल होने पर कैशबैक मेन वॉलेट में क्रेडिट होगा, और फेल होने पर पूरी राशि वॉलेट में वापस आ जाएगी।
+                    </div>
+                  )}
+
+                  {/* Refund Badge on FAILED */}
+                  {rechargeModal.phase === 'FAILED' && rechargeModal.refunded && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>काटी गई राशि आपके वॉलेट में सुरक्षित वापस (Refund) कर दी गई है।</span>
+                    </div>
+                  )}
+
+                  {/* Receipt Summary Details */}
+                  <div className="bg-[#faf9f5] border border-[#e8e3d5] rounded-2xl p-4 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">Operator</span>
+                      <span className="font-bold text-slate-900">{rechargeModal.operatorName}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">
+                        {rechargeModal.serviceType === 'MOBILE_RECHARGE' ? 'Mobile Number' : 'Subscriber ID'}
+                      </span>
+                      <span className="font-mono font-bold text-slate-900">{rechargeModal.targetNumber}</span>
+                    </div>
+                    {rechargeModal.orderId && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500">Order ID</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyOrderId(rechargeModal.orderId!)}
+                          className="inline-flex items-center gap-1 font-mono font-bold text-[#0f3a29] hover:underline cursor-pointer"
+                          title="Copy Order ID"
+                        >
+                          <span>{rechargeModal.orderId}</span>
+                          {copiedOrderId ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3 h-3 text-slate-400" />
+                          )}
+                        </button>
+                      </div>
+                    )}
+                    {rechargeModal.operatorTxId && rechargeModal.operatorTxId !== rechargeModal.orderId && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500">Operator Tx ID</span>
+                        <span className="font-mono font-semibold text-slate-800">{rechargeModal.operatorTxId}</span>
+                      </div>
+                    )}
+                    {(rechargeModal.shopWalletUsed || 0) > 0 && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500">Shopping Wallet</span>
+                        <span className="font-semibold text-slate-800 tabular-nums">
+                          ₹{Number(rechargeModal.shopWalletUsed).toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                    {(rechargeModal.cashbackUsed || 0) > 0 && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500">Cashback Wallet Used</span>
+                        <span className="font-semibold text-[#a67628] tabular-nums">
+                          ₹{Number(rechargeModal.cashbackUsed).toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                    {rechargeModal.timestamp && (
+                      <div className="flex items-center justify-between gap-2 border-t border-[#e8e3d5] pt-2">
+                        <span className="text-slate-500">Date &amp; Time</span>
+                        <span className="font-medium text-slate-700">{rechargeModal.timestamp}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={resetForAnotherRecharge}
+                      className="w-full py-3 px-4 rounded-xl bg-[#0f3a29] hover:bg-[#144732] text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-[#fef08a]" />
+                      <span>
+                        {rechargeModal.phase === 'FAILED' ? 'Try Again' : 'Do Another Recharge'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRechargeModal(null)}
+                      className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-50 border border-[#d8d1c2] text-slate-800 font-semibold text-xs cursor-pointer transition-colors"
+                    >
+                      Done / Close
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </form>
   );
 }
