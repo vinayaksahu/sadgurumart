@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma';
-import { RankDesignation, User } from '@prisma/client';
-import { RANK_DEFINITIONS, RankDefinition, LIFESTYLE_FUNDS } from './rankData';
+import { RankDesignation } from '@prisma/client';
+import { RANK_DEFINITIONS, RankDefinition } from './rankData';
+import { getRankRPRequirements, normalizeRankRewardsConfig } from './rankConfig';
+import { getSystemSettings } from '@/lib/settings';
 import { creditIncomeWithAutoPoolCheck } from './incomeDistributor';
 
 export interface UserRankStatus {
@@ -25,6 +27,19 @@ export interface UserRankStatus {
   >;
 }
 
+function isRankQualified(
+  rank: RankDefinition,
+  leftRP: number,
+  rightRP: number,
+  matchedRP: number
+): boolean {
+  const { leftReq, rightReq } = getRankRPRequirements(rank);
+  if (leftReq === rightReq) {
+    return matchedRP >= leftReq;
+  }
+  return leftRP >= leftReq && rightRP >= rightReq;
+}
+
 /**
  * Calculates real-time RP and rank progression for a given user
  */
@@ -38,8 +53,11 @@ export function calculateRankProgress(
     totalMatchingPaidPV?: number;
     rewardPointsRP?: number;
   },
-  creditedRewardIds: string[] = []
+  creditedRewardIds: string[] = [],
+  ranksConfig: RankDefinition[] = RANK_DEFINITIONS
 ): UserRankStatus {
+  const orderedRanks = [...ranksConfig].sort((a, b) => a.level - b.level);
+
   // Activation PV volume (Repurchase BV is NOT included in RP or Binary Matching)
   const leftVolPV = (user.leftVolumePV || 0) + (user.leftCarryForwardPV || 0) + (user.totalMatchingPaidPV || 0);
   const rightVolPV = (user.rightVolumePV || 0) + (user.rightCarryForwardPV || 0) + (user.totalMatchingPaidPV || 0);
@@ -51,46 +69,65 @@ export function calculateRankProgress(
   // RP is strictly earned from 1:1 Left & Right Matching (100 PV matched = 1 RP)
   const matchedRP = Math.floor((user.totalMatchingPaidPV || 0) / 100);
 
-  // Find user's highest qualified rank strictly based on matchedRP
+  // Find user's highest qualified rank based on configured Left/Right RP (or 1:1 matched RP)
   let qualifiedRankDef: RankDefinition | null = null;
-  for (let i = RANK_DEFINITIONS.length - 1; i >= 0; i--) {
-    if (matchedRP >= RANK_DEFINITIONS[i].requiredRP) {
-      qualifiedRankDef = RANK_DEFINITIONS[i];
+  for (let i = orderedRanks.length - 1; i >= 0; i--) {
+    if (isRankQualified(orderedRanks[i], leftRP, rightRP, matchedRP)) {
+      qualifiedRankDef = orderedRanks[i];
       break;
     }
   }
 
-  // The true earned rank is based on actual matching RP
+  // The true earned rank is based on actual matching/leg RP
   const currentRank = qualifiedRankDef;
   const currentLevel = currentRank ? currentRank.level : 0;
+  const maxLevel = orderedRanks.length > 0 ? orderedRanks[orderedRanks.length - 1].level : 15;
 
   // Next rank is the immediate next milestone
-  const nextRank = RANK_DEFINITIONS.find((r) => r.level === currentLevel + 1) || null;
+  const nextRank = orderedRanks.find((r) => r.level > currentLevel) || null;
+
+  const computeRankProgressPct = (r: RankDefinition, useInterval: boolean): { pct: number; needed: number } => {
+    const { leftReq, rightReq } = getRankRPRequirements(r);
+    if (leftReq === rightReq) {
+      const needed = Math.max(0, leftReq - matchedRP);
+      if (useInterval) {
+        const prevRequired = currentRank ? getRankRPRequirements(currentRank).leftReq : 0;
+        const interval = Math.max(1, leftReq - prevRequired);
+        const progressInInterval = Math.max(0, matchedRP - prevRequired);
+        return { pct: Math.min(99, Math.round((progressInInterval / interval) * 100)), needed };
+      }
+      return { pct: leftReq > 0 ? Math.min(99, Math.round((matchedRP / leftReq) * 100)) : 100, needed };
+    }
+    const leftNeeded = Math.max(0, leftReq - leftRP);
+    const rightNeeded = Math.max(0, rightReq - rightRP);
+    const leftRatio = leftReq > 0 ? Math.min(1, leftRP / leftReq) : 1;
+    const rightRatio = rightReq > 0 ? Math.min(1, rightRP / rightReq) : 1;
+    return {
+      pct: Math.min(99, Math.round(((leftRatio + rightRatio) / 2) * 100)),
+      needed: Math.max(leftNeeded, rightNeeded),
+    };
+  };
 
   let progressPercent = 0;
   let rpNeededForNext = 0;
 
   if (nextRank) {
-    const prevRequired = currentRank ? currentRank.requiredRP : 0;
-    const interval = nextRank.requiredRP - prevRequired;
-    const progressInInterval = Math.max(0, matchedRP - prevRequired);
-    progressPercent = Math.min(99, Math.round((progressInInterval / interval) * 100));
-    rpNeededForNext = Math.max(0, nextRank.requiredRP - matchedRP);
-  } else if (currentRank && currentRank.level === 15) {
+    const nextProg = computeRankProgressPct(nextRank, true);
+    progressPercent = nextProg.pct;
+    rpNeededForNext = nextProg.needed;
+  } else if (currentRank && currentRank.level >= maxLevel) {
     progressPercent = 100;
     rpNeededForNext = 0;
   }
 
   const creditedSet = new Set(creditedRewardIds);
 
-  const allRanks = RANK_DEFINITIONS.map((r) => {
+  const allRanks = orderedRanks.map((r) => {
     let status: 'ACHIEVED' | 'CURRENT' | 'NEXT' | 'LOCKED' = 'LOCKED';
     let rankProgress = 0;
-    let rpNeeded = Math.max(0, r.requiredRP - matchedRP);
+    let rpNeeded = 0;
 
-    // CRITICAL: Qualification for each rank reward is strictly determined
-    // by whether user's matched RP meets or exceeds the required RP
-    if (matchedRP >= r.requiredRP) {
+    if (isRankQualified(r, leftRP, rightRP, matchedRP)) {
       if (currentRank && r.level === currentRank.level) {
         status = 'CURRENT';
       } else {
@@ -101,9 +138,12 @@ export function calculateRankProgress(
     } else if (nextRank && r.level === nextRank.level) {
       status = 'NEXT';
       rankProgress = progressPercent;
+      rpNeeded = rpNeededForNext;
     } else {
       status = 'LOCKED';
-      rankProgress = Math.min(99, Math.round((matchedRP / r.requiredRP) * 100));
+      const p = computeRankProgressPct(r, false);
+      rankProgress = p.pct;
+      rpNeeded = p.needed;
     }
 
     const isCredited = creditedSet.has(`REWARD_${r.id}`) || creditedSet.has(r.id);
@@ -137,7 +177,10 @@ export function calculateRankProgress(
  * Credits eligible rank rewards to user's main wallet if not already credited.
  * Uses referenceId 'REWARD_' + rank.id for idempotency.
  */
-export async function creditEligibleRankRewards(userId: string): Promise<{
+export async function creditEligibleRankRewards(
+  userId: string,
+  ranksOverride?: RankDefinition[]
+): Promise<{
   creditedCount: number;
   creditedAmount: number;
   creditedRanks: string[];
@@ -146,6 +189,10 @@ export async function creditEligibleRankRewards(userId: string): Promise<{
     where: { id: userId },
     select: {
       id: true,
+      leftVolumePV: true,
+      rightVolumePV: true,
+      leftCarryForwardPV: true,
+      rightCarryForwardPV: true,
       totalMatchingPaidPV: true,
       wallet: {
         select: {
@@ -167,10 +214,15 @@ export async function creditEligibleRankRewards(userId: string): Promise<{
     return { creditedCount: 0, creditedAmount: 0, creditedRanks: [] };
   }
 
+  const ranksConfig =
+    ranksOverride ||
+    normalizeRankRewardsConfig((await getSystemSettings() as any)?.rankRewardsConfig).ranks;
+
+  const leftVolPV = (user.leftVolumePV || 0) + (user.leftCarryForwardPV || 0) + (user.totalMatchingPaidPV || 0);
+  const rightVolPV = (user.rightVolumePV || 0) + (user.rightCarryForwardPV || 0) + (user.totalMatchingPaidPV || 0);
+  const leftRP = Math.floor(leftVolPV / 100);
+  const rightRP = Math.floor(rightVolPV / 100);
   const matchedRP = Math.floor((user.totalMatchingPaidPV || 0) / 100);
-  if (matchedRP < 30) {
-    return { creditedCount: 0, creditedAmount: 0, creditedRanks: [] };
-  }
 
   const existingRewardRefIds = new Set(
     user.wallet.transactions.map((t) => t.referenceId).filter(Boolean)
@@ -180,9 +232,8 @@ export async function creditEligibleRankRewards(userId: string): Promise<{
   let creditedAmount = 0;
   const creditedRanks: string[] = [];
 
-  for (const rank of RANK_DEFINITIONS) {
-    // If qualified for this rank and reward has not been credited
-    if (matchedRP >= rank.requiredRP) {
+  for (const rank of ranksConfig) {
+    if (isRankQualified(rank, leftRP, rightRP, matchedRP)) {
       const refId = `REWARD_${rank.id}`;
       if (!existingRewardRefIds.has(refId) && rank.rewardValueApprox > 0) {
         await creditIncomeWithAutoPoolCheck({
@@ -204,7 +255,7 @@ export async function creditEligibleRankRewards(userId: string): Promise<{
 }
 
 /**
- * Re-evaluates a single user's rank from DB, upgrades user.rank to matchedRP,
+ * Re-evaluates a single user's rank from DB, upgrades user.rank to qualified rank,
  * and credits any eligible rank rewards to the user's Main Wallet.
  */
 export async function syncUserRank(userId: string): Promise<UserRankStatus | null> {
@@ -232,14 +283,17 @@ export async function syncUserRank(userId: string): Promise<UserRankStatus | nul
 
   if (!user) return null;
 
+  const settings = await getSystemSettings();
+  const ranksConfig = normalizeRankRewardsConfig((settings as any)?.rankRewardsConfig).ranks;
+
   // Credit any eligible uncredited rank rewards first
-  await creditEligibleRankRewards(userId);
+  await creditEligibleRankRewards(userId, ranksConfig);
 
   const existingRewardRefIds = (user.wallet?.transactions || [])
     .map((t) => t.referenceId)
     .filter(Boolean) as string[];
 
-  const status = calculateRankProgress(user, existingRewardRefIds);
+  const status = calculateRankProgress(user, existingRewardRefIds, ranksConfig);
   const correctRank = status.currentRank ? status.currentRank.id : 'DISTRIBUTOR';
 
   if (user.rank !== correctRank || user.rewardPointsRP !== status.matchedRP) {
@@ -265,6 +319,9 @@ export async function syncAllUsersRanks(): Promise<{
   totalRewardsCredited: number;
   totalRewardAmount: number;
 }> {
+  const settings = await getSystemSettings();
+  const ranksConfig = normalizeRankRewardsConfig((settings as any)?.rankRewardsConfig).ranks;
+
   const users = await prisma.user.findMany({
     select: {
       id: true,
@@ -283,7 +340,7 @@ export async function syncAllUsersRanks(): Promise<{
   let totalRewardAmount = 0;
 
   for (const u of users) {
-    const status = calculateRankProgress(u);
+    const status = calculateRankProgress(u, [], ranksConfig);
     const correctRank = status.currentRank ? status.currentRank.id : 'DISTRIBUTOR';
 
     if (u.rank !== correctRank || u.rewardPointsRP !== status.matchedRP) {
@@ -297,8 +354,8 @@ export async function syncAllUsersRanks(): Promise<{
       upgradedCount++;
     }
 
-    if (status.matchedRP >= 30) {
-      const rewardRes = await creditEligibleRankRewards(u.id);
+    if (status.currentRank) {
+      const rewardRes = await creditEligibleRankRewards(u.id, ranksConfig);
       totalRewardsCredited += rewardRes.creditedCount;
       totalRewardAmount += rewardRes.creditedAmount;
     }

@@ -57,7 +57,6 @@ export default function RechargeActionForm({
   );
   const [targetNumber, setTargetNumber] = useState('');
   const [rechargeAmount, setRechargeAmount] = useState('299');
-  const [walletSource, setWalletSource] = useState<'BOTH' | 'SHOP_WALLET'>('BOTH');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -237,7 +236,7 @@ export default function RechargeActionForm({
           operatorName,
           targetNumber,
           rechargeAmount: numAmount,
-          walletSource,
+          walletSource: 'SHOP_WALLET',
           stateCode: detectedCircleCode || undefined,
           circleName: detectedCircleName || undefined,
           detectedOpid: detectedOpid || undefined,
@@ -552,55 +551,27 @@ export default function RechargeActionForm({
         </div>
       )}
 
-      {/* Wallet Payment Source Selector */}
+      {/* Payment Wallet Info (Shopping Wallet Only — Cashback Wallet is Repurchase Only) */}
       <div className="space-y-2">
         <label className="block text-xs font-bold text-slate-700">
-          भुगतान वॉलेट चुनें (Pay Using Wallet) *
+          भुगतान वॉलेट (Payment Wallet)
         </label>
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => setWalletSource('BOTH')}
-            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-              walletSource === 'BOTH'
-                ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
-                : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
-            }`}
-          >
-            <div className="text-[11px] font-black text-[#144732]">
-              Shopping + Cashback (5% CB)
+        <div className="p-3.5 rounded-xl border bg-[#eaf5ed] border-[#144732] flex items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-black text-[#144732]">
+              Shopping Wallet (100% रिचार्ज भुगतान)
             </div>
-            <div className="text-xs font-bold text-slate-800 mt-1">
-              Shop: ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              {' • '}
-              CB: ₹{shoppingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <div className="text-[11px] text-slate-600 mt-0.5">
+              उपलब्ध बैलेंस — रिचार्ज राशि सीधे Shopping Wallet से कटेगी
             </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setWalletSource('SHOP_WALLET')}
-            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-              walletSource === 'SHOP_WALLET'
-                ? 'bg-[#eaf5ed] border-[#144732] ring-1 ring-[#144732]'
-                : 'bg-[#faf8f4] border-[#d8d0bf] hover:border-[#144732]/50'
-            }`}
-          >
-            <div className="text-[11px] font-black text-slate-700">केवल Shopping Wallet (100%)</div>
-            <div className="text-xs font-bold text-slate-900 mt-1">
-              ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
-          </button>
+          </div>
+          <div className="text-base font-black text-slate-900 shrink-0">
+            ₹{shopWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] font-bold text-amber-800 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2">
-          <span>*Cashback Wallet balance से 5% ही उपयोग होता है • शेष राशि Shopping Wallet से कटेगी</span>
-          {numAmount > 0 && walletSource === 'BOTH' && (
-            <span className="text-slate-700 font-semibold">
-              (Cashback: ₹{Math.min(shoppingBalance, Math.round(numAmount * 5) / 100).toFixed(2)} + Shopping: ₹
-              {(numAmount - Math.min(shoppingBalance, Math.round(numAmount * 5) / 100)).toFixed(2)})
-            </span>
-          )}
+        <div className="text-[11px] font-bold text-amber-800 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2">
+          *Cashback Wallet balance (5%) केवल रिपरचेस (स्टोर ऑर्डर) में ही उपयोग होता है, रिचार्ज में उपयोग नहीं होगा।
         </div>
       </div>
 

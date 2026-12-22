@@ -7,6 +7,8 @@ import { getEffectiveMemberAuth } from '@/lib/auth/session';
 import Link from 'next/link';
 import { ArrowLeft, Award, Sparkles } from 'lucide-react';
 import { calculateRankProgress, syncUserRank } from '@/lib/mlm/rankEngine';
+import { getSystemSettings } from '@/lib/settings';
+import { normalizeRankRewardsConfig } from '@/lib/mlm/rankConfig';
 import RewardsView from './RewardsView';
 
 export default async function RewardsPage({
@@ -44,7 +46,9 @@ export default async function RewardsPage({
     .map((t) => t.referenceId)
     .filter(Boolean) as string[];
 
-  const rankStatus = calculateRankProgress(user, creditedRewardIds);
+  const settings = await getSystemSettings();
+  const rankRewardsConfig = normalizeRankRewardsConfig((settings as any)?.rankRewardsConfig);
+  const rankStatus = calculateRankProgress(user, creditedRewardIds, rankRewardsConfig.ranks);
 
   return (
     <div className="min-h-screen bg-[#f8f6f0] text-[#1f2937] font-sans flex flex-col">
@@ -95,6 +99,7 @@ export default async function RewardsPage({
         {/* Client Interactive Tabbed Rewards View */}
         <RewardsView
           rankStatus={rankStatus}
+          lifestyleFunds={rankRewardsConfig.lifestyleFunds}
           userName={user.name}
           userCode={user.userCode}
         />

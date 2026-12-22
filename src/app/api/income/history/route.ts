@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getEffectiveMemberAuthApi } from '@/lib/auth/session';
+import {
+  INCOME_CATEGORIES,
+  RAW_INCOME_TRANSACTION_TYPES,
+  getIncomeCategoryKey,
+  isTransactionInFilter,
+  isValidIncomeFilter,
+} from '@/lib/mlm/incomeCategories';
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const selectedType = searchParams.get('type'); // optional specific TransactionType
+    const selectedType = searchParams.get('type') || 'ALL';
     const userParam = searchParams.get('user') || searchParams.get('userId') || undefined;
 
     const auth = await getEffectiveMemberAuthApi(req, userParam);
@@ -24,69 +31,57 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Wallet not found' }, { status: 404 });
     }
 
-    // All 16 income types
-    const incomeTypes = [
-      'RETAIL_PROFIT',
-      'DIRECT_REFERRAL',
-      'BINARY_MATCHING',
-      'SPONSOR_ROYALTY',
-      'AWARD_REWARD',
-      'LEADERSHIP_CTO',
-      'COMPANY_CTO',
-      'AUTOPOOL_INCOME',
-      'AUTOPOOL_ENTRY_DEDUCTION',
-      'REPURCHASE_TEAM',
-      'MOBILE_FUND',
-      'BIKE_FUND',
-      'CAR_FUND',
-      'HOUSE_FUND',
-      'MOBILE_RECHARGE_CASHBACK',
-      'DTH_RECHARGE_CASHBACK',
-    ];
+    const incomeTypes = [...RAW_INCOME_TRANSACTION_TYPES];
 
     // Fetch all income transactions for this wallet (MAIN cash wallet incomes only)
-    const transactions = await prisma.walletTransaction.findMany({
-      where: {
-        walletId: user.wallet.id,
-        walletScope: 'MAIN',
-        type: selectedType && incomeTypes.includes(selectedType)
-          ? (selectedType as any)
-          : { in: incomeTypes as any },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-    });
-
-    // Compute aggregate per income type
     const allIncomeTransactions = await prisma.walletTransaction.findMany({
       where: {
         walletId: user.wallet.id,
         walletScope: 'MAIN',
         type: { in: incomeTypes as any },
       },
-      select: {
-        type: true,
-        amount: true,
-      },
+      orderBy: { createdAt: 'desc' },
     });
 
+    // Raw enum breakdown (kept for backward compatibility)
     const incomeBreakdown: Record<string, number> = {};
     for (const type of incomeTypes) {
       incomeBreakdown[type] = 0;
     }
-    for (const tx of allIncomeTransactions) {
-      incomeBreakdown[tx.type] = (incomeBreakdown[tx.type] || 0) + tx.amount;
+
+    // Category-wise breakdown (separates Self vs Team Recharge Commission, Self vs Team Repurchase, etc.)
+    const categoryBreakdown: Record<string, number> = {};
+    const categoryCounts: Record<string, number> = {};
+    for (const cat of INCOME_CATEGORIES) {
+      categoryBreakdown[cat.key] = 0;
+      categoryCounts[cat.key] = 0;
     }
 
-    const totalIncome = Object.values(incomeBreakdown).reduce((a, b) => a + b, 0);
+    for (const tx of allIncomeTransactions) {
+      incomeBreakdown[tx.type] = Math.round(((incomeBreakdown[tx.type] || 0) + tx.amount) * 100) / 100;
+      const catKey = getIncomeCategoryKey(tx);
+      categoryBreakdown[catKey] = Math.round(((categoryBreakdown[catKey] || 0) + tx.amount) * 100) / 100;
+      categoryCounts[catKey] = (categoryCounts[catKey] || 0) + 1;
+    }
+
+    const totalIncome =
+      Math.round(Object.values(incomeBreakdown).reduce((a, b) => a + b, 0) * 100) / 100;
+
+    const filterActive = isValidIncomeFilter(selectedType);
+    const filteredTransactions = filterActive
+      ? allIncomeTransactions.filter((tx) => isTransactionInFilter(tx, selectedType))
+      : allIncomeTransactions;
 
     return NextResponse.json({
       success: true,
       totalIncome,
       incomeBreakdown,
-      transactions: transactions.map((tx) => ({
+      categoryBreakdown,
+      categoryCounts,
+      transactions: filteredTransactions.slice(0, 200).map((tx) => ({
         id: tx.id,
         type: tx.type,
+        categoryKey: getIncomeCategoryKey(tx),
         amount: tx.amount,
         closingBalance: tx.closingBalance,
         remarks: tx.remarks || 'Income Credited',

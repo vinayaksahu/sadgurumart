@@ -247,7 +247,7 @@ export default async function DashboardPage({
     user.wallet?.id
       ? prisma.walletTransaction.findMany({
           where: { walletId: user.wallet.id, walletScope: 'MAIN' },
-          select: { type: true, amount: true, referenceId: true },
+          select: { type: true, amount: true, referenceId: true, remarks: true },
         })
       : Promise.resolve([]),
     getUserTeamCounts(user.id),
@@ -293,6 +293,24 @@ export default async function DashboardPage({
     .filter((t) => t.type === 'REPURCHASE_TEAM' && t.amount > 0 && !t.referenceId?.startsWith('SELF_REP|'))
     .reduce((sum, t) => sum + t.amount, 0);
 
+  const isTeamRechargeTx = (t: { type: string; referenceId: string | null; remarks: string | null }) =>
+    (t.type === 'MOBILE_RECHARGE_CASHBACK' || t.type === 'DTH_RECHARGE_CASHBACK') &&
+    (Boolean(t.referenceId && /_L\d+$/i.test(t.referenceId)) ||
+      Boolean(t.remarks && /team recharge|level\s+\d+\s+team/i.test(t.remarks)));
+
+  const selfRechargeCommissionSum = walletTransactions
+    .filter(
+      (t) =>
+        (t.type === 'MOBILE_RECHARGE_CASHBACK' || t.type === 'DTH_RECHARGE_CASHBACK') &&
+        t.amount > 0 &&
+        !isTeamRechargeTx(t)
+    )
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const teamRechargeCommissionSum = walletTransactions
+    .filter((t) => t.amount > 0 && isTeamRechargeTx(t))
+    .reduce((sum, t) => sum + t.amount, 0);
+
   const directTeamCount = teamCounts.directTeamCount;
   const totalTeamCount = teamCounts.totalTeamCount;
 
@@ -312,7 +330,11 @@ export default async function DashboardPage({
     { label: 'Leadership Income', value: `₹${getSum(['LEADERSHIP_CTO']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
     { label: 'Repurchase Income', value: `₹${selfRepurchaseIncomeSum.toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
     { label: 'Repurchase Matching Income', value: `₹${teamRepurchaseIncomeSum.toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
+    { label: 'Self Recharge Commission', value: `₹${selfRechargeCommissionSum.toFixed(2)}`, gradient: 'from-[#16a34a] to-[#059669]', icon: IndianRupee },
+    { label: 'Team Recharge Commission (20 Lvl)', value: `₹${teamRechargeCommissionSum.toFixed(2)}`, gradient: 'from-[#0d9488] to-[#0f766e]', icon: IndianRupee },
+    { label: 'Retail Profit', value: `₹${getSum(['RETAIL_PROFIT']).toFixed(2)}`, gradient: 'from-[#059669] to-[#047857]', icon: IndianRupee },
     { label: 'CTO Income', value: `₹${getSum(['COMPANY_CTO']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
+    { label: 'Mobile Fund', value: `₹${getSum(['MOBILE_FUND']).toFixed(2)}`, gradient: 'from-[#7c3aed] to-[#6d28d9]', icon: IndianRupee },
     { label: 'Bike Fund', value: `₹${getSum(['BIKE_FUND']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
     { label: 'Car Fund', value: `₹${getSum(['CAR_FUND']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },
     { label: 'House Fund', value: `₹${getSum(['HOUSE_FUND']).toFixed(2)}`, gradient: 'from-[#6366f1] to-[#7c3aed]', icon: IndianRupee },

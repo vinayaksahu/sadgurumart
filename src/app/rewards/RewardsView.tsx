@@ -19,15 +19,22 @@ import {
   Gift
 } from 'lucide-react';
 import { UserRankStatus } from '@/lib/mlm/rankEngine';
-import { LIFESTYLE_FUNDS } from '@/lib/mlm/rankData';
+import { LIFESTYLE_FUNDS, LifestyleFundDefinition } from '@/lib/mlm/rankData';
+import { DEFAULT_REWARD_SECTION_LABEL } from '@/lib/mlm/rankConfig';
 
 interface RewardsViewProps {
   rankStatus: UserRankStatus;
+  lifestyleFunds?: LifestyleFundDefinition[];
   userName: string;
   userCode: string;
 }
 
-export default function RewardsView({ rankStatus, userName, userCode }: RewardsViewProps) {
+export default function RewardsView({
+  rankStatus,
+  lifestyleFunds = LIFESTYLE_FUNDS,
+  userName,
+  userCode,
+}: RewardsViewProps) {
   const [activeTab, setActiveTab] = useState<'ALL' | 'STAR' | 'LEADERSHIP' | 'CROREPATI' | 'FUNDS'>('ALL');
 
   const {
@@ -85,7 +92,7 @@ export default function RewardsView({ rankStatus, userName, userCode }: RewardsV
                   </span>
                 </h1>
                 <div className="text-xs text-slate-300 font-medium">
-                  {userName} ({userCode}) • <strong className="text-emerald-300">{achievedCount} / 15 Ranks Achieved</strong>
+                  {userName} ({userCode}) • <strong className="text-emerald-300">{achievedCount} / {allRanks.length} Ranks Achieved</strong>
                 </div>
               </div>
             </div>
@@ -229,7 +236,7 @@ export default function RewardsView({ rankStatus, userName, userCode }: RewardsV
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {LIFESTYLE_FUNDS.map((fund) => (
+            {lifestyleFunds.map((fund) => (
               <div
                 key={fund.id}
                 className={`p-6 sm:p-8 rounded-3xl border-2 shadow-sm transition-all hover:shadow-md ${fund.colorClass}`}
@@ -356,9 +363,9 @@ export default function RewardsView({ rankStatus, userName, userCode }: RewardsV
                         आवश्यक मैचिंग पॉइंट्स (1:1 Left & Right)
                       </div>
                       <div className="flex items-center justify-between font-black text-slate-900">
-                        <span>लेफ्ट: {rank.requiredRP.toLocaleString('en-IN')} RP</span>
+                        <span>लेफ्ट: {(rank.leftRequiredRP ?? rank.requiredRP).toLocaleString('en-IN')} RP</span>
                         <span className="text-[#92580a]">•</span>
-                        <span>राइट: {rank.requiredRP.toLocaleString('en-IN')} RP</span>
+                        <span>राइट: {(rank.rightRequiredRP ?? rank.requiredRP).toLocaleString('en-IN')} RP</span>
                       </div>
                     </div>
 
@@ -367,7 +374,7 @@ export default function RewardsView({ rankStatus, userName, userCode }: RewardsV
                       <div className="text-[10px] font-black text-[#92580a] uppercase tracking-wider flex items-center justify-between mb-1">
                         <div className="flex items-center gap-1">
                           <Gift className="w-3 h-3" />
-                          <span>शानदार रिवॉर्ड / नकद पुरस्कार</span>
+                          <span>{rank.rewardSectionLabel || DEFAULT_REWARD_SECTION_LABEL}</span>
                         </div>
                         {isAchieved && (
                           <span className="text-[9px] font-black px-2 py-0.5 rounded-md bg-emerald-600 text-white shadow-2xs">

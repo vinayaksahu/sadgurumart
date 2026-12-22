@@ -37,6 +37,7 @@ import AdminNoticeBanner from '@/components/AdminNoticeBanner';
 import AdminPopupModal from '@/components/AdminPopupModal';
 import RechargeCommissionTab from './RechargeCommissionTab';
 import PaymentSettingsTab from './PaymentSettingsTab';
+import RankRewardsTab from './RankRewardsTab';
 
 interface Props {
   initialSettings: any;
@@ -46,14 +47,14 @@ interface Props {
 export default function AdminSettingsView({ initialSettings, isSuperAdmin }: Props) {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<'plan' | 'payment' | 'recharge' | 'shipping' | 'backup' | 'notice' | 'popup' | 'general' | 'drive'>(
-    (tabParam && ['plan', 'payment', 'recharge', 'shipping', 'backup', 'notice', 'popup', 'general', 'drive'].includes(tabParam) && !(tabParam === 'drive' && !isSuperAdmin)) 
+  const [activeTab, setActiveTab] = useState<'plan' | 'rewards' | 'payment' | 'recharge' | 'shipping' | 'backup' | 'notice' | 'popup' | 'general' | 'drive'>(
+    (tabParam && ['plan', 'rewards', 'payment', 'recharge', 'shipping', 'backup', 'notice', 'popup', 'general', 'drive'].includes(tabParam) && !(tabParam === 'drive' && !isSuperAdmin)) 
       ? (tabParam as any) 
       : 'plan'
   );
 
   useEffect(() => {
-    if (tabParam && ['plan', 'payment', 'recharge', 'shipping', 'backup', 'notice', 'popup', 'general', 'drive'].includes(tabParam)) {
+    if (tabParam && ['plan', 'rewards', 'payment', 'recharge', 'shipping', 'backup', 'notice', 'popup', 'general', 'drive'].includes(tabParam)) {
       if (tabParam === 'drive' && !isSuperAdmin) {
         setActiveTab('plan');
       } else {
@@ -176,6 +177,7 @@ export default function AdminSettingsView({ initialSettings, isSuperAdmin }: Pro
 
   const tabs = [
     { id: 'plan', label: '🎯 Plan Modify (प्लान)', desc: 'PV, Matching %, Deductions' },
+    { id: 'rewards', label: '🏆 Awards & Rewards', desc: 'Left/Right RP & Prizes' },
     { id: 'payment', label: '💳 Payment & Bank (पेमेंट)', desc: 'Bank, UPI, QR & Gateway API' },
     { id: 'recharge', label: '⚡ Recharge (रिचार्ज)', desc: 'Commission, 20-Level & Routes' },
     { id: 'shipping', label: '🚚 Shiprocket (डिलीवरी)', desc: 'Couriers, Pincodes & Pickups' },
@@ -269,6 +271,18 @@ export default function AdminSettingsView({ initialSettings, isSuperAdmin }: Pro
           );
         })}
       </div>
+
+      {/* ======================================================== */}
+      {/* TAB 1R: AWARD & REWARD CONFIGURATION */}
+      {/* ======================================================== */}
+      {activeTab === 'rewards' && (
+        <RankRewardsTab
+          value={formData.rankRewardsConfig}
+          onChange={(nextConfig) =>
+            setFormData((prev: any) => ({ ...prev, rankRewardsConfig: nextConfig }))
+          }
+        />
+      )}
 
       {/* ======================================================== */}
       {/* TAB 1A: PAYMENT, BANK, UPI, QR & GATEWAY API */}

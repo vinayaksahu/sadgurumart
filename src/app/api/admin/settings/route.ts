@@ -4,6 +4,7 @@ import { verifyAdminToken, verifySuperToken } from '@/lib/auth/jwt';
 import { getSystemSettings, invalidateSettingsCache } from '@/lib/settings';
 import { ensureGoogleDriveUrl } from '@/lib/googleDriveUpload';
 import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
+import { normalizeRankRewardsConfig } from '@/lib/mlm/rankConfig';
 
 function authenticateAdmin(req: NextRequest) {
   const adminToken = req.cookies.get('sgm_admin_token')?.value;
@@ -72,6 +73,10 @@ export async function POST(req: NextRequest) {
           body.rechargeCommissionConfig !== undefined
             ? (normalizeRechargeConfig(body.rechargeCommissionConfig) as any)
             : (current as any).rechargeCommissionConfig,
+        rankRewardsConfig:
+          body.rankRewardsConfig !== undefined
+            ? (normalizeRankRewardsConfig(body.rankRewardsConfig) as any)
+            : (current as any).rankRewardsConfig,
         leadershipCTOPercent: parseFloat(body.leadershipCTOPercent) ?? current.leadershipCTOPercent,
         companyCTOPercent: parseFloat(body.companyCTOPercent) ?? current.companyCTOPercent,
         autoPoolEnabled: Boolean(body.autoPoolEnabled),

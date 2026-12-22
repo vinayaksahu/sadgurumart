@@ -8,21 +8,19 @@ import {
   ArrowLeft,
   ChevronRight,
   RefreshCw,
-  Wallet,
-  Sparkles,
-  Layers,
-  Award,
-  ShieldCheck,
   Search,
-  Filter,
-  CheckCircle2,
-  Calendar,
-  CreditCard
 } from 'lucide-react';
+import {
+  INCOME_CATEGORIES,
+  INCOME_GROUP_LABELS,
+  IncomeFilterGroup,
+  classifyIncomeTransaction,
+} from '@/lib/mlm/incomeCategories';
 
 interface Transaction {
   id: string;
   type: string;
+  categoryKey?: string;
   amount: number;
   closingBalance: number;
   remarks: string;
@@ -32,43 +30,48 @@ interface Transaction {
   createdAt: string;
 }
 
-const INCOME_META: Record<string, { label: string; hindi: string; color: string }> = {
-  RETAIL_PROFIT: { label: 'Retail Profit', hindi: 'रिटेल प्रॉफिट', color: 'bg-emerald-100 text-emerald-800' },
-  DIRECT_REFERRAL: { label: 'Direct Referral Bonus', hindi: 'डायरेक्ट रेफरल बोनस', color: 'bg-blue-100 text-blue-800' },
-  BINARY_MATCHING: { label: 'Binary Matching', hindi: 'बाइनरी मैचिंग इनकम', color: 'bg-indigo-100 text-indigo-800' },
-  SPONSOR_ROYALTY: { label: 'Sponsor Royalty', hindi: 'स्पॉन्सर रॉयल्टी', color: 'bg-purple-100 text-purple-800' },
-  AWARD_REWARD: { label: 'Award & Reward', hindi: 'अवार्ड व रिवार्ड', color: 'bg-amber-100 text-amber-800' },
-  LEADERSHIP_CTO: { label: 'Leadership Pool (5%)', hindi: 'लीडरशिप पूल', color: 'bg-rose-100 text-rose-800' },
-  COMPANY_CTO: { label: 'Company Turnover (5%)', hindi: 'कंपनी सीटीओ', color: 'bg-yellow-100 text-yellow-800' },
-  AUTOPOOL_INCOME: { label: 'Universal AutoPool', hindi: 'ऑटोपूल इनकम', color: 'bg-teal-100 text-teal-800' },
-  AUTOPOOL_ENTRY_DEDUCTION: { label: 'AutoPool Entry Deduction', hindi: 'ऑटोपूल एंट्री कटौती (1st इनकम)', color: 'bg-rose-100 text-rose-800' },
-  PURCHASE_CASHBACK: { label: 'Self Purchase Cashback', hindi: 'परचेस कैशबैक', color: 'bg-emerald-100 text-emerald-800' },
-  REPURCHASE_TEAM: { label: 'Team Repurchase Bonus', hindi: 'रीपरचेस बोनस', color: 'bg-cyan-100 text-cyan-800' },
-  MOBILE_FUND: { label: 'Mobile Fund (2%)', hindi: 'मोबाइल फंड', color: 'bg-violet-100 text-violet-800' },
-  BIKE_FUND: { label: 'Bike Fund (2%)', hindi: 'बाइक फंड', color: 'bg-fuchsia-100 text-fuchsia-800' },
-  CAR_FUND: { label: 'Car Fund (2%)', hindi: 'कार फंड', color: 'bg-pink-100 text-pink-800' },
-  HOUSE_FUND: { label: 'House Fund (2%)', hindi: 'हाउस फंड', color: 'bg-orange-100 text-orange-800' },
-  MOBILE_RECHARGE_CASHBACK: { label: 'Mobile Recharge', hindi: 'मोबाइल रिचार्ज बचत', color: 'bg-lime-100 text-lime-800' },
-  DTH_RECHARGE_CASHBACK: { label: 'DTH Recharge', hindi: 'डीटीएच रिचार्ज बचत', color: 'bg-green-100 text-green-800' },
-};
+const GROUP_ORDER: IncomeFilterGroup[] = [
+  'RECHARGE',
+  'CORE',
+  'REPURCHASE',
+  'REWARDS_POOLS',
+  'LIFESTYLE_FUNDS',
+];
 
 export default function IncomeHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [incomeBreakdown, setIncomeBreakdown] = useState<Record<string, number>>({});
+  const [categoryBreakdown, setCategoryBreakdown] = useState<Record<string, number>>({});
+  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [totalIncome, setTotalIncome] = useState(0);
 
   // Filters
-  const [selectedType, setSelectedType] = useState('ALL');
+  const [selectedType, setSelectedType] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('type') || 'ALL';
+    }
+    return 'ALL';
+  });
   const [searchTerm, setSearchTerm] = useState('');
+  const [initializedFromUrl, setInitializedFromUrl] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const urlType = new URLSearchParams(window.location.search).get('type');
+      if (urlType) {
+        setSelectedType(urlType);
+      }
+    }
+    setInitializedFromUrl(true);
+  }, []);
 
   const fetchIncomeData = async (type = 'ALL') => {
     setLoading(true);
     setError('');
     try {
-      const url = type !== 'ALL' ? `/api/income/history?type=${type}` : '/api/income/history';
-      const res = await fetch(url);
+      const url = type !== 'ALL' ? `/api/income/history?type=${encodeURIComponent(type)}` : '/api/income/history';
+      const res = await fetch(url, { cache: 'no-store' });
       if (res.status === 401) {
         window.location.href = '/login';
         return;
@@ -76,7 +79,8 @@ export default function IncomeHistoryPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load income history');
       setTransactions(data.transactions || []);
-      setIncomeBreakdown(data.incomeBreakdown || {});
+      setCategoryBreakdown(data.categoryBreakdown || {});
+      setCategoryCounts(data.categoryCounts || {});
       setTotalIncome(data.totalIncome || 0);
     } catch (err: any) {
       setError(err.message || 'Error loading income history');
@@ -86,36 +90,27 @@ export default function IncomeHistoryPage() {
   };
 
   useEffect(() => {
+    if (!initializedFromUrl) return;
     fetchIncomeData(selectedType);
-  }, [selectedType]);
-
-function getIncomeMeta(tx: { type: string; referenceId?: string | null }) {
-  if (tx.type === 'REPURCHASE_TEAM' && tx.referenceId?.startsWith('SELF_REP|')) {
-    return {
-      label: 'Self Repurchase Cashback',
-      hindi: 'सेल्फ रीपरचेस कैशबैक (10%)',
-      color: 'bg-fuchsia-100 text-fuchsia-800',
-    };
-  }
-  return (
-    INCOME_META[tx.type] || {
-      label: tx.type,
-      hindi: '',
-      color: 'bg-slate-100 text-slate-700',
-    }
-  );
-}
+  }, [selectedType, initializedFromUrl]);
 
   const filteredTransactions = transactions.filter((tx) => {
-    const meta = getIncomeMeta(tx);
-    const matchesSearch =
-      tx.remarks.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      meta.label.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    const meta = classifyIncomeTransaction(tx);
+    const q = searchTerm.toLowerCase();
+    return (
+      !q ||
+      tx.remarks.toLowerCase().includes(q) ||
+      meta.label.toLowerCase().includes(q) ||
       meta.hindi.includes(searchTerm) ||
-      (tx.referenceId && tx.referenceId.toLowerCase().includes(searchTerm.toLowerCase()));
-
-    return matchesSearch;
+      Boolean(tx.referenceId && tx.referenceId.toLowerCase().includes(q))
+    );
   });
+
+  const formatAmount = (val: number) =>
+    Number(val || 0).toLocaleString('en-IN', {
+      minimumFractionDigits: Math.abs(val) % 1 !== 0 ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -142,20 +137,20 @@ function getIncomeMeta(tx: { type: string; referenceId?: string | null }) {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#fef08a] text-xs font-bold uppercase tracking-wider mb-2 border border-white/10">
                 <TrendingUp className="w-3.5 h-3.5" />
-                16 Lucrative Streams • Earnings Ledger
+                Category-Wise Earnings Ledger
               </div>
               <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                Income Details & History (16 इनकम हिस्ट्री)
+                Income Details & History (कैटेगरी-वाइज इनकम हिस्ट्री)
               </h1>
               <p className="text-sm text-slate-300 mt-1 max-w-2xl">
-                प्लान के सभी 16 प्रकार के इनकम हेड का संचित विवरण, दिनांक-वार क्रेडिट रिकॉर्ड एवं सम्पूर्ण स्टेटमेंट।
+                Self Recharge Commission, 20-Level Team Recharge Commission सहित सभी प्रकार की इनकम का कैटेगरी-वाइज विवरण एवं संपूर्ण लेजर।
               </p>
             </div>
 
             <div className="flex flex-col items-start sm:items-end gap-2 shrink-0">
               <div className="text-xs text-slate-300">Total All-Time Income Earned</div>
               <div className="text-3xl font-black text-[#fef08a]">
-                ₹{totalIncome.toLocaleString('en-IN')}
+                ₹{formatAmount(totalIncome)}
               </div>
               <div className="flex items-center gap-2 mt-1">
                 <Link
@@ -175,52 +170,101 @@ function getIncomeMeta(tx: { type: string; referenceId?: string | null }) {
           </div>
         </div>
 
-        {/* Quick Income Category Highlights (Key Incomes) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {[
-            { key: 'BINARY_MATCHING', title: 'Binary Matching', hindi: '10% मैचिंग' },
-            { key: 'DIRECT_REFERRAL', title: 'Direct Sponsor', hindi: '10% PV डायरेक्ट' },
-            { key: 'AUTOPOOL_INCOME', title: 'AutoPool Income', hindi: '2x2 ऑटोपूल' },
-            { key: 'SPONSOR_ROYALTY', title: 'Sponsor Royalty', hindi: '10% स्पॉन्सर' },
-            { key: 'LEADERSHIP_CTO', title: 'Leadership Pool', hindi: '5% सीटीओ पूल' },
-            { key: 'CAR_FUND', title: 'Lifestyle Funds', hindi: 'मोबाइल/कार/हाउस' },
-          ].map((item) => {
-            const amount =
-              item.key === 'CAR_FUND'
-                ? (incomeBreakdown['MOBILE_FUND'] || 0) +
-                  (incomeBreakdown['BIKE_FUND'] || 0) +
-                  (incomeBreakdown['CAR_FUND'] || 0) +
-                  (incomeBreakdown['HOUSE_FUND'] || 0)
-                : incomeBreakdown[item.key] || 0;
-
-            return (
-              <div
-                key={item.key}
-                onClick={() => setSelectedType(item.key)}
-                className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                  selectedType === item.key
-                    ? 'bg-[#144732] text-white border-[#144732] shadow-md'
-                    : 'bg-white text-slate-800 border-slate-200/80 hover:border-[#144732]/40 shadow-xs'
-                }`}
+        {/* Category-Wise Complete Income Breakdown Grid */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm sm:text-base font-black text-[#144732]">
+              कैटेगरी-वाइज इनकम सारांश (All Income Categories)
+            </h2>
+            {selectedType !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setSelectedType('ALL')}
+                className="text-xs font-bold px-3 py-1 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-800 cursor-pointer"
               >
+                Clear Filter (सभी देखें) ✕
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            {GROUP_ORDER.map((groupKey) => {
+              const items = INCOME_CATEGORIES.filter((c) => c.group === groupKey);
+              const groupInfo = INCOME_GROUP_LABELS[groupKey];
+              const groupTotal = items.reduce((sum, item) => sum + (categoryBreakdown[item.key] || 0), 0);
+
+              return (
                 <div
-                  className={`text-[10px] font-bold uppercase tracking-wider ${
-                    selectedType === item.key ? 'text-[#fef08a]' : 'text-slate-500'
-                  }`}
+                  key={groupKey}
+                  className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3"
                 >
-                  {item.hindi}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                    <div>
+                      <span className="text-xs font-black text-[#144732]">{groupInfo.hindi}</span>
+                      <span className="text-[11px] font-semibold text-slate-400 ml-2">
+                        {groupInfo.title}
+                      </span>
+                    </div>
+                    <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 font-mono">
+                      ₹{formatAmount(groupTotal)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                    {items.map((item) => {
+                      const amount = categoryBreakdown[item.key] || 0;
+                      const count = categoryCounts[item.key] || 0;
+                      const isSelected = selectedType === item.key;
+
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setSelectedType(isSelected ? 'ALL' : item.key)}
+                          className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#144732] text-white border-[#144732] shadow-md ring-2 ring-[#144732]/20'
+                              : 'bg-slate-50/70 text-slate-800 border-slate-200/80 hover:border-[#144732]/50 hover:bg-white'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span
+                              className={`text-[10px] font-bold truncate ${
+                                isSelected ? 'text-[#fef08a]' : 'text-slate-500'
+                              }`}
+                            >
+                              {item.hindi}
+                            </span>
+                            {count > 0 && (
+                              <span
+                                className={`text-[9px] font-black px-1.5 py-0.5 rounded-full shrink-0 ${
+                                  isSelected
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {count}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-sm sm:text-base font-black mt-1 font-mono">
+                            ₹{formatAmount(amount)}
+                          </div>
+                          <div
+                            className={`text-[10px] truncate mt-0.5 ${
+                              isSelected ? 'text-slate-200' : 'text-slate-500'
+                            }`}
+                          >
+                            {item.label}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="text-base font-black mt-1">₹{amount.toLocaleString('en-IN')}</div>
-                <div
-                  className={`text-[11px] truncate mt-0.5 ${
-                    selectedType === item.key ? 'text-slate-200' : 'text-slate-600'
-                  }`}
-                >
-                  {item.title}
-                </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
 
         {/* Filter and Search Bar */}
@@ -245,21 +289,39 @@ function getIncomeMeta(tx: { type: string; referenceId?: string | null }) {
               onChange={(e) => setSelectedType(e.target.value)}
               className="bg-slate-50 border border-slate-200 text-xs font-bold rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#144732]/20"
             >
-              <option value="ALL">All 16 Incomes (समस्त 16 इनकम)</option>
-              <option value="BINARY_MATCHING">Binary Matching (10% मैचिंग)</option>
-              <option value="DIRECT_REFERRAL">Direct Referral Bonus (10% PV)</option>
-              <option value="SPONSOR_ROYALTY">Sponsor Royalty (10%)</option>
-              <option value="AUTOPOOL_INCOME">Universal AutoPool (2x2 पूल)</option>
-              <option value="LEADERSHIP_CTO">Leadership Pool (5% CTO)</option>
-              <option value="COMPANY_CTO">Company Turnover (5% CTO)</option>
-              <option value="AWARD_REWARD">Awards & Rewards (3% Pool)</option>
-              <option value="REPURCHASE_TEAM">Repurchase Bonus (Self &amp; Team 10%)</option>
-              <option value="MOBILE_FUND">Mobile Fund (2% CTO)</option>
-              <option value="BIKE_FUND">Bike Fund (2% CTO)</option>
-              <option value="CAR_FUND">Car Fund (2% CTO)</option>
-              <option value="HOUSE_FUND">House Fund (2% CTO)</option>
-              <option value="MOBILE_RECHARGE_CASHBACK">Mobile Recharge Cashback</option>
-              <option value="DTH_RECHARGE_CASHBACK">DTH Recharge Cashback</option>
+              <option value="ALL">All Incomes (समस्त इनकम)</option>
+              <optgroup label="Recharge Commission (रिचार्ज कमीशन)">
+                <option value="SELF_RECHARGE_COMMISSION">Self Recharge Commission (सेल्फ रिचार्ज कमीशन)</option>
+                <option value="TEAM_RECHARGE_COMMISSION">Team Recharge Commission (20-लेवल टीम)</option>
+                <option value="ALL_RECHARGE">All Recharge Income (मोबाइल + DTH सभी)</option>
+                <option value="MOBILE_RECHARGE_CASHBACK">Mobile Recharge Commission (मोबाइल)</option>
+                <option value="DTH_RECHARGE_CASHBACK">DTH Recharge Commission (डीटीएच)</option>
+              </optgroup>
+              <optgroup label="Core Income (मुख्य इनकम)">
+                <option value="DIRECT_REFERRAL">Direct Referral Bonus (10% PV)</option>
+                <option value="BINARY_MATCHING">Binary Matching (10% मैचिंग)</option>
+                <option value="SPONSOR_ROYALTY">Sponsor Royalty (10%)</option>
+                <option value="RETAIL_PROFIT">Retail Profit (रिटेल प्रॉफिट)</option>
+              </optgroup>
+              <optgroup label="Repurchase Income (रीपरचेस इनकम)">
+                <option value="SELF_REPURCHASE">Self Repurchase Cashback (10% सेल्फ)</option>
+                <option value="TEAM_REPURCHASE">Team Repurchase Matching (10% टीम)</option>
+                <option value="REPURCHASE_TEAM">All Repurchase Bonus (सेल्फ + टीम)</option>
+              </optgroup>
+              <optgroup label="Awards, AutoPool & CTO Pools">
+                <option value="AWARD_REWARD">Awards & Rewards (रैंक रिवार्ड्स)</option>
+                <option value="AUTOPOOL_INCOME">Universal AutoPool (2x2 पूल)</option>
+                <option value="AUTOPOOL_ENTRY_DEDUCTION">AutoPool Entry Deduction (1st इनकम)</option>
+                <option value="LEADERSHIP_CTO">Leadership Pool (5% CTO)</option>
+                <option value="COMPANY_CTO">Company Turnover (5% CTO)</option>
+              </optgroup>
+              <optgroup label="Lifestyle Royalty Funds (2% CTO)">
+                <option value="LIFESTYLE_FUNDS">All Lifestyle Funds (चारों फंड्स)</option>
+                <option value="MOBILE_FUND">Mobile Fund (2% CTO)</option>
+                <option value="BIKE_FUND">Bike Fund (2% CTO)</option>
+                <option value="CAR_FUND">Car Fund (2% CTO)</option>
+                <option value="HOUSE_FUND">House Fund (2% CTO)</option>
+              </optgroup>
             </select>
           </div>
         </div>
@@ -282,7 +344,7 @@ function getIncomeMeta(tx: { type: string; referenceId?: string | null }) {
               <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
                 {selectedType === 'ALL'
                   ? 'जैसे ही आपकी आईडी या टीम एक्टिव होगी, आय स्वतः यहाँ क्रेडिट होगी।'
-                  : 'इस इनकम हेड में अभी तक कोई लेन-देन दर्ज नहीं हुआ है।'}
+                  : 'इस इनकम कैटेगरी में अभी तक कोई लेन-देन दर्ज नहीं हुआ है।'}
               </p>
             </div>
           ) : (
@@ -292,7 +354,7 @@ function getIncomeMeta(tx: { type: string; referenceId?: string | null }) {
                   <tr>
                     <th className="py-3.5 px-4">#</th>
                     <th className="py-3.5 px-4">Date & Time</th>
-                    <th className="py-3.5 px-4">Income Head (प्रकार)</th>
+                    <th className="py-3.5 px-4">Income Category (प्रकार)</th>
                     <th className="py-3.5 px-4">Remarks / Description</th>
                     <th className="py-3.5 px-4 text-right">Amount Credited</th>
                     <th className="py-3.5 px-4 text-right">Wallet Balance</th>
@@ -300,7 +362,7 @@ function getIncomeMeta(tx: { type: string; referenceId?: string | null }) {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredTransactions.map((tx, idx) => {
-                    const meta = getIncomeMeta(tx);
+                    const meta = classifyIncomeTransaction(tx);
 
                     return (
                       <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">
@@ -339,10 +401,10 @@ function getIncomeMeta(tx: { type: string; referenceId?: string | null }) {
                           )}
                         </td>
                         <td className="py-3.5 px-4 text-right font-black text-emerald-600 text-sm whitespace-nowrap font-mono">
-                          +₹{tx.amount.toLocaleString('en-IN')}
+                          +₹{formatAmount(tx.amount)}
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-600 whitespace-nowrap">
-                          ₹{tx.closingBalance.toLocaleString('en-IN')}
+                          ₹{formatAmount(tx.closingBalance)}
                         </td>
                       </tr>
                     );

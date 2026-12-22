@@ -8,7 +8,10 @@ export interface RankDefinition {
   club: 'STAR' | 'LEADERSHIP' | 'CROREPATI';
   clubName: string;
   clubNameHindi: string;
-  requiredRP: number; // 1:1 Left & Right RP
+  requiredRP: number; // 1:1 Left & Right RP (kept for backward compatibility)
+  leftRequiredRP?: number; // Editable Left RP requirement (defaults to requiredRP)
+  rightRequiredRP?: number; // Editable Right RP requirement (defaults to requiredRP)
+  rewardSectionLabel?: string; // Editable header label (default: 'शानदार रिवॉर्ड / नकद पुरस्कार')
   rewardTitle: string;
   rewardHindi: string;
   rewardType: 'CASH' | 'WATCH' | 'MOBILE' | 'TOUR' | 'BIKE' | 'CAR' | 'VEHICLE';

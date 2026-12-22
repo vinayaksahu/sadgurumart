@@ -563,6 +563,7 @@ model SystemSetting {
   deliveryCharge          Float    @default(50) // Delivery charge in ₹ (0 = free delivery)
   freeDeliveryMinOrder    Float    @default(500) // Minimum order amount for free delivery (0 = no free threshold)
   rechargeCommissionConfig Json?   // Operator-wise recharge commission, self/20-level split & active route switcher
+  rankRewardsConfig       Json?    // Editable Rank & Award/Reward definitions + 4 Lifestyle Funds
 
   // Closing Mode Configuration
   closingMode             String   @default("INSTANT") // "INSTANT" | "MIDNIGHT_12AM"

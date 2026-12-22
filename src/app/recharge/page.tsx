@@ -71,7 +71,7 @@ export default async function RechargePage(props: RechargePageProps) {
               </div>
             </div>
             <div className="px-3.5 py-2 rounded-2xl bg-[#faf8f4] border border-[#e8e3d5]">
-              <span className="text-[10px] font-bold text-slate-400 block">Cashback Wallet</span>
+              <span className="text-[10px] font-bold text-slate-400 block">Cashback Wallet (Only Repurchase 5%)</span>
               <div className="text-base sm:text-lg font-black text-[#92580a]">
                 ₹{(user.wallet?.shoppingBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>

@@ -236,7 +236,14 @@ export default function AdminRewardsClient({
           )}
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <Link
+            href="/admin/settings?tab=rewards"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 font-black text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs"
+          >
+            <Gift className="w-4 h-4 text-[#92580a]" />
+            <span>✏️ Edit Awards & Rewards</span>
+          </Link>
           <button
             onClick={handleRecalculateAll}
             disabled={syncing}
@@ -304,7 +311,7 @@ export default function AdminRewardsClient({
                 </div>
 
                 <div className="text-[11px] font-bold text-slate-600 mt-1">
-                  {r.requiredRP.toLocaleString('en-IN')} RP (1:1)
+                  L: {(r.leftRequiredRP ?? r.requiredRP).toLocaleString('en-IN')} / R: {(r.rightRequiredRP ?? r.requiredRP).toLocaleString('en-IN')} RP
                 </div>
 
                 <div className="text-[10px] text-[#92580a] font-black truncate mt-1 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60">
@@ -576,7 +583,20 @@ export default function AdminRewardsClient({
                               {u.rankDef.rewardHindi}
                             </span>
                           ) : (
-                            <span className="text-slate-400 font-medium">None (Pending 30 RP)</span>
+                            <span className="text-slate-400 font-medium">
+                              None (Pending{' '}
+                              {ranks.length > 0
+                                ? Math.min(
+                                    ...ranks.map((r) =>
+                                      Math.min(
+                                        r.leftRequiredRP ?? r.requiredRP,
+                                        r.rightRequiredRP ?? r.requiredRP
+                                      )
+                                    )
+                                  ).toLocaleString('en-IN')
+                                : 30}{' '}
+                              RP)
+                            </span>
                           )}
                         </td>
 

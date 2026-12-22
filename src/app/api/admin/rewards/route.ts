@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { verifyAdminToken, verifySuperToken } from '@/lib/auth/jwt';
 import { syncAllUsersRanks, syncUserRank } from '@/lib/mlm/rankEngine';
-import { RANK_DEFINITIONS, LIFESTYLE_FUNDS } from '@/lib/mlm/rankData';
+import { getSystemSettings } from '@/lib/settings';
+import { normalizeRankRewardsConfig } from '@/lib/mlm/rankConfig';
 import { RankDesignation } from '@prisma/client';
 
 export async function GET(request: NextRequest) {
@@ -64,13 +65,18 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: 'desc' },
     });
 
+    const settings = await getSystemSettings();
+    const rankRewardsConfig = normalizeRankRewardsConfig((settings as any)?.rankRewardsConfig);
+    const activeRanks = rankRewardsConfig.ranks;
+    const activeFunds = rankRewardsConfig.lifestyleFunds;
+
     // Map each user with computed RP & current reward details (100 PV = 1 RP, BV excluded)
     const mappedUsers = users.map((u) => {
       const leftRP = Math.floor(((u.leftVolumePV || 0) + (u.leftCarryForwardPV || 0) + (u.totalMatchingPaidPV || 0)) / 100);
       const rightRP = Math.floor(((u.rightVolumePV || 0) + (u.rightCarryForwardPV || 0) + (u.totalMatchingPaidPV || 0)) / 100);
       const matchedRP = Math.floor((u.totalMatchingPaidPV || 0) / 100);
 
-      const rankDef = RANK_DEFINITIONS.find((r) => r.id === u.rank) || null;
+      const rankDef = activeRanks.find((r) => r.id === u.rank) || null;
       const creditedRewardIds = (u.wallet?.transactions || []).map((t) => t.referenceId).filter(Boolean);
       const totalRewardCredited = (u.wallet?.transactions || []).reduce((sum, t) => sum + (t.amount || 0), 0);
 
@@ -93,22 +99,22 @@ export async function GET(request: NextRequest) {
 
     // Aggregate statistics across all members
     const rankCounts: Record<string, number> = {};
-    RANK_DEFINITIONS.forEach((r) => {
+    activeRanks.forEach((r) => {
       rankCounts[r.id] = mappedUsers.filter((u) => u.rank === r.id).length;
     });
 
     const totalDistributors = mappedUsers.length;
     const totalAchievers = mappedUsers.filter((u) => u.rank !== 'DISTRIBUTOR').length;
     const starClubCount = mappedUsers.filter((u) => {
-      const def = RANK_DEFINITIONS.find((r) => r.id === u.rank);
+      const def = activeRanks.find((r) => r.id === u.rank);
       return def && def.club === 'STAR';
     }).length;
     const leadershipClubCount = mappedUsers.filter((u) => {
-      const def = RANK_DEFINITIONS.find((r) => r.id === u.rank);
+      const def = activeRanks.find((r) => r.id === u.rank);
       return def && def.club === 'LEADERSHIP';
     }).length;
     const crorepatiClubCount = mappedUsers.filter((u) => {
-      const def = RANK_DEFINITIONS.find((r) => r.id === u.rank);
+      const def = activeRanks.find((r) => r.id === u.rank);
       return def && def.club === 'CROREPATI';
     }).length;
 
@@ -130,8 +136,8 @@ export async function GET(request: NextRequest) {
         crorepatiClubCount,
       },
       rankCounts,
-      ranks: RANK_DEFINITIONS,
-      lifestyleFunds: LIFESTYLE_FUNDS,
+      ranks: activeRanks,
+      lifestyleFunds: activeFunds,
       users: filteredUsers,
     });
   } catch (error: any) {

@@ -17,6 +17,14 @@ import {
   TrendingDown,
   Award
 } from 'lucide-react';
+import {
+  INCOME_CATEGORIES,
+  INCOME_GROUP_LABELS,
+  IncomeFilterGroup,
+  RAW_INCOME_TRANSACTION_TYPES,
+  classifyIncomeTransaction,
+  getIncomeCategoryKey,
+} from '@/lib/mlm/incomeCategories';
 import WithdrawalActionForm from './WithdrawalActionForm';
 
 export default async function PayoutPage({
@@ -61,6 +69,32 @@ export default async function PayoutPage({
   };
 
   const hasKYC = !!user.kycDetail?.bankAccountNumber;
+
+  const allMainIncomeTxs = user.wallet?.id
+    ? await prisma.walletTransaction.findMany({
+        where: {
+          walletId: user.wallet.id,
+          walletScope: 'MAIN',
+          type: { in: [...RAW_INCOME_TRANSACTION_TYPES] as any },
+        },
+        select: { type: true, amount: true, referenceId: true, remarks: true },
+      })
+    : [];
+
+  const categoryTotals: Record<string, number> = {};
+  for (const cat of INCOME_CATEGORIES) categoryTotals[cat.key] = 0;
+  for (const tx of allMainIncomeTxs) {
+    const key = getIncomeCategoryKey(tx);
+    categoryTotals[key] = Math.round(((categoryTotals[key] || 0) + tx.amount) * 100) / 100;
+  }
+
+  const groupOrder: IncomeFilterGroup[] = [
+    'RECHARGE',
+    'CORE',
+    'REPURCHASE',
+    'REWARDS_POOLS',
+    'LIFESTYLE_FUNDS',
+  ];
 
   return (
     <div className="min-h-screen bg-[#f8f6f0] text-[#1f2937] font-sans flex flex-col">
@@ -176,6 +210,59 @@ export default async function PayoutPage({
           </div>
         </div>
 
+        {/* Category-Wise All Incomes Summary */}
+        <div className="bg-white border border-[#e8e3d5] rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-[#144732]">
+                कैटेगरी-वाइज समस्त इनकम सारांश (All Incomes Summary)
+              </h2>
+              <p className="text-xs text-slate-500">
+                किसी भी कैटेगरी पर क्लिक करके उसका पूरा लेजर देखें (Self व 20-Level Team Recharge Commission सहित)
+              </p>
+            </div>
+            <Link
+              href="/income/history"
+              className="px-4 py-2 rounded-xl bg-[#eaf5ed] hover:bg-[#d7ecd9] text-[#144732] font-black text-xs shrink-0 self-start sm:self-auto"
+            >
+              Full Income Ledger →
+            </Link>
+          </div>
+
+          <div className="space-y-4">
+            {groupOrder.map((groupKey) => {
+              const items = INCOME_CATEGORIES.filter((c) => c.group === groupKey);
+              const groupInfo = INCOME_GROUP_LABELS[groupKey];
+              return (
+                <div key={groupKey} className="space-y-2">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                    {groupInfo.hindi} • {groupInfo.title}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                    {items.map((item) => (
+                      <Link
+                        key={item.key}
+                        href={`/income/history?type=${item.key}`}
+                        className="p-3 rounded-2xl bg-[#faf8f4] hover:bg-[#eaf5ed] border border-[#e8e3d5] hover:border-[#144732]/40 transition-all"
+                      >
+                        <div className="text-[10px] font-bold text-slate-500 truncate">
+                          {item.hindi}
+                        </div>
+                        <div className="text-sm sm:text-base font-black text-[#144732] mt-0.5 font-mono">
+                          ₹{(categoryTotals[item.key] || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </div>
+                        <div className="text-[10px] text-slate-600 truncate mt-0.5">
+                          {item.label}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Recent Withdrawal Requests Table */}
         <div className="bg-white border border-[#e8e3d5] rounded-3xl p-6 sm:p-8 shadow-sm">
           <h2 className="text-base font-black text-[#144732] pb-3 mb-4 border-b border-slate-100">
@@ -258,7 +345,7 @@ export default async function PayoutPage({
                         {new Date(tx.createdAt).toLocaleDateString('hi-IN')}
                       </td>
                       <td className="py-3 px-3 font-bold text-[#144732]">
-                        {tx.type.replace(/_/g, ' ')}
+                        {classifyIncomeTransaction(tx).label}
                       </td>
                       <td className="py-3 px-3 text-slate-600 max-w-md">
                         {tx.remarks}
