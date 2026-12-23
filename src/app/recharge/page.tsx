@@ -9,7 +9,11 @@ import { Smartphone, Tv, ArrowLeft, Sparkles, ShieldCheck, Zap, Clock, Lock } fr
 import { getSystemSettings } from '@/lib/settings';
 import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
 import { evaluateRechargeCashbackEligibility } from '@/lib/rechargePolicy';
+import { reconcileUserPendingRecharges } from '@/lib/mlm/rechargeReconciler';
 import RechargeActionForm from './RechargeActionForm';
+import PendingStatusButton from './PendingStatusButton';
+
+export const dynamic = 'force-dynamic';
 
 interface RechargePageProps {
   searchParams?: Promise<{ user?: string; userId?: string }>;
@@ -23,6 +27,9 @@ export default async function RechargePage(props: RechargePageProps) {
   if (!auth) {
     redirect('/login');
   }
+
+  // Automatically sync any PENDING recharges with KwikAPI (throttled to protect rate limits)
+  await reconcileUserPendingRecharges(auth.userId);
 
   const [user, recharges, settings] = await Promise.all([
     prisma.user.findUnique({
@@ -134,10 +141,11 @@ export default async function RechargePage(props: RechargePageProps) {
             </div>
           ) : (
             <div className="overflow-x-auto w-full max-w-full">
-              <table className="w-full min-w-[580px] text-left text-xs">
+              <table className="w-full min-w-[700px] text-left text-xs">
                 <thead>
                   <tr className="bg-[#faf8f4] text-slate-600 uppercase tracking-wider">
                     <th className="py-2.5 px-3">दिनांक</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">समय (HH:MM:SS)</th>
                     <th className="py-2.5 px-3">सर्विस</th>
                     <th className="py-2.5 px-3">ऑपरेटर</th>
                     <th className="py-2.5 px-3">नंबर</th>
@@ -147,35 +155,57 @@ export default async function RechargePage(props: RechargePageProps) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {recharges.map((rc) => (
-                    <tr key={rc.id}>
-                      <td className="py-3 px-3 text-slate-500 whitespace-nowrap">
-                        {new Date(rc.createdAt).toLocaleDateString('hi-IN')}
-                      </td>
-                      <td className="py-3 px-3 font-bold text-[#144732]">
-                        {rc.serviceType === 'MOBILE_RECHARGE' ? 'मोबाइल' : 'डीटीएच'}
-                      </td>
-                      <td className="py-3 px-3 font-semibold text-slate-800">{rc.operatorName}</td>
-                      <td className="py-3 px-3 font-mono text-slate-700">{rc.targetNumber}</td>
-                      <td className="py-3 px-3 font-bold text-slate-900">₹{rc.rechargeAmount}</td>
-                      <td className="py-3 px-3 font-black text-emerald-700">
-                        +₹{rc.cashbackEarned.toFixed(2)} (2.5%)
-                      </td>
-                      <td className="py-3 px-3">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            rc.status === 'SUCCESS'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : rc.status === 'FAILED'
-                                ? 'bg-red-100 text-red-800'
-                                : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {rc.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {recharges.map((rc) => {
+                    const dt = new Date(rc.createdAt);
+                    const dateStr = dt.toLocaleDateString('en-IN', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                      timeZone: 'Asia/Kolkata',
+                    });
+                    const timeStr = dt.toLocaleTimeString('en-GB', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                      hour12: false,
+                      timeZone: 'Asia/Kolkata',
+                    });
+                    return (
+                      <tr key={rc.id}>
+                        <td className="py-3 px-3 text-slate-500 whitespace-nowrap tabular-nums">
+                          {dateStr}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-slate-600 whitespace-nowrap tabular-nums">
+                          {timeStr}
+                        </td>
+                        <td className="py-3 px-3 font-bold text-[#144732]">
+                          {rc.serviceType === 'MOBILE_RECHARGE' ? 'मोबाइल' : 'डीटीएच'}
+                        </td>
+                        <td className="py-3 px-3 font-semibold text-slate-800">{rc.operatorName}</td>
+                        <td className="py-3 px-3 font-mono text-slate-700">{rc.targetNumber}</td>
+                        <td className="py-3 px-3 font-bold text-slate-900 tabular-nums">
+                          ₹{rc.rechargeAmount}
+                        </td>
+                        <td className="py-3 px-3 font-black text-emerald-700 tabular-nums">
+                          +₹{rc.cashbackEarned.toFixed(2)}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-block ${
+                              rc.status === 'SUCCESS'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : rc.status === 'FAILED'
+                                  ? 'bg-red-100 text-red-800'
+                                  : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {rc.status}
+                          </span>
+                          {rc.status === 'PENDING' && <PendingStatusButton rechargeId={rc.id} />}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

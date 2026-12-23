@@ -245,7 +245,7 @@ export async function POST(req: NextRequest) {
           operatorTxId: kwikResult.operatorTxId || orderId,
         },
       });
-    });
+    }, { maxWait: 10000, timeout: 30000 });
 
     return NextResponse.json({
       success: true,

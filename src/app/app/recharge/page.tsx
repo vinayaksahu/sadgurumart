@@ -6,9 +6,11 @@ import { Zap, Sparkles, Wallet } from 'lucide-react';
 import AppHeader from '../AppHeader';
 import AppBottomNav from '../AppBottomNav';
 import RechargeActionForm from '@/app/recharge/RechargeActionForm';
+import PendingStatusButton from '@/app/recharge/PendingStatusButton';
 import { getSystemSettings } from '@/lib/settings';
 import { normalizeRechargeConfig } from '@/lib/rechargeConfig';
 import { evaluateRechargeCashbackEligibility } from '@/lib/rechargePolicy';
+import { reconcileUserPendingRecharges } from '@/lib/mlm/rechargeReconciler';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +27,9 @@ export default async function AppRechargePage(props: AppRechargePageProps) {
   const resolvedParams = props.searchParams ? await props.searchParams : {};
   const initialServiceType =
     resolvedParams?.type?.toUpperCase() === 'DTH' ? 'DTH_RECHARGE' : 'MOBILE_RECHARGE';
+
+  // Automatically sync any PENDING recharges with KwikAPI
+  await reconcileUserPendingRecharges(auth.userId);
 
   const [user, recharges, settings] = await Promise.all([
     prisma.user.findUnique({
@@ -115,14 +120,26 @@ export default async function AppRechargePage(props: AppRechargePageProps) {
                     <div className="font-black text-slate-900 truncate">
                       {rc.operatorName} • {rc.targetNumber}
                     </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">
+                    <div className="text-[10px] text-slate-500 mt-0.5 font-mono tabular-nums">
                       {rc.serviceType === 'MOBILE_RECHARGE' ? 'मोबाइल' : 'डीटीएच'} •{' '}
-                      {new Date(rc.createdAt).toLocaleDateString('hi-IN')}
+                      {new Date(rc.createdAt).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        timeZone: 'Asia/Kolkata',
+                      })}{' '}
+                      {new Date(rc.createdAt).toLocaleTimeString('en-GB', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: false,
+                        timeZone: 'Asia/Kolkata',
+                      })}
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="font-black text-slate-900">₹{rc.rechargeAmount}</div>
-                    <div className="text-[10px] font-bold text-emerald-700">
+                  <div className="text-right shrink-0 flex flex-col items-end">
+                    <div className="font-black text-slate-900 tabular-nums">₹{rc.rechargeAmount}</div>
+                    <div className="text-[10px] font-bold text-emerald-700 tabular-nums">
                       +₹{rc.cashbackEarned.toFixed(2)}
                     </div>
                     <span
@@ -136,6 +153,7 @@ export default async function AppRechargePage(props: AppRechargePageProps) {
                     >
                       {rc.status}
                     </span>
+                    {rc.status === 'PENDING' && <PendingStatusButton rechargeId={rc.id} />}
                   </div>
                 </div>
               ))}
