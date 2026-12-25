@@ -194,16 +194,6 @@ export default function MemberIncomeAnalytics({
           <div className="inline-flex p-1 rounded-xl bg-[#f3f0e8] border border-[#e4dfd3]">
             <button
               type="button"
-              onClick={() => setViewMode('both')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                viewMode === 'both' ? 'bg-white text-[#0f3a29] shadow-xs' : 'text-slate-500'
-              }`}
-              title="Categories + Graph"
-            >
-              All
-            </button>
-            <button
-              type="button"
               onClick={() => setViewMode('categories')}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 ${
                 viewMode === 'categories' ? 'bg-white text-[#0f3a29] shadow-xs' : 'text-slate-500'
@@ -221,6 +211,16 @@ export default function MemberIncomeAnalytics({
             >
               <BarChart3 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Graph</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('both')}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                viewMode === 'both' ? 'bg-white text-[#0f3a29] shadow-xs' : 'text-slate-500'
+              }`}
+              title="Categories + Graph"
+            >
+              All
             </button>
           </div>
         </div>
