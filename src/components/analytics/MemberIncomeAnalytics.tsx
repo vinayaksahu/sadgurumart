@@ -57,7 +57,7 @@ export default function MemberIncomeAnalytics({
 }) {
   const [period, setPeriod] = useState<AnalyticsPeriod>('monthly');
   const [chartMode, setChartMode] = useState<'bar' | 'area'>('bar');
-  const [viewMode, setViewMode] = useState<'both' | 'graph' | 'categories'>('both');
+  const [viewMode, setViewMode] = useState<'both' | 'graph' | 'categories'>('categories');
   const [activeGroup, setActiveGroup] = useState<'ALL' | IncomeFilterGroup>('ALL');
 
   const computed = useMemo(() => {
