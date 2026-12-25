@@ -198,19 +198,9 @@ export default function MemberIncomeAnalytics({
               className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                 viewMode === 'both' ? 'bg-white text-[#0f3a29] shadow-xs' : 'text-slate-500'
               }`}
-              title="Graph + Categories"
+              title="Categories + Graph"
             >
               All
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('graph')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 ${
-                viewMode === 'graph' ? 'bg-white text-[#0f3a29] shadow-xs' : 'text-slate-500'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Graph</span>
             </button>
             <button
               type="button"
@@ -221,6 +211,16 @@ export default function MemberIncomeAnalytics({
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Categories</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('graph')}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 ${
+                viewMode === 'graph' ? 'bg-white text-[#0f3a29] shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Graph</span>
             </button>
           </div>
         </div>
